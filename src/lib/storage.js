@@ -1,0 +1,80 @@
+const TRIPS_KEY = 'sunpath:trips:v1'
+const PREFS_KEY = 'sunpath:prefs:v1'
+const LAST_KEY = 'sunpath:last-trip:v1'
+
+export const DEFAULT_PREFS = {
+  units: 'imperial',
+  mode: 'drive',
+  bufferMin: 15,
+  darkTiles: true,
+  addMode: true,
+  routing: true,
+  speak: true,
+  showMoon: true
+}
+
+export const MODES = {
+  walk: { label: 'Walk', speedMph: 3, routeFactor: 1.25 },
+  hike: { label: 'Hike', speedMph: 2.2, routeFactor: 1.45 },
+  bike: { label: 'Bike', speedMph: 9.3, routeFactor: 1.3 },
+  drive: { label: 'Drive', speedMph: 25, routeFactor: 1.35 }
+}
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw)
+  } catch {
+    return fallback
+  }
+}
+
+function writeJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function loadPrefs() {
+  const saved = readJSON(PREFS_KEY, null)
+  return { ...DEFAULT_PREFS, ...(saved && typeof saved === 'object' ? saved : {}) }
+}
+
+export function savePrefs(prefs) {
+  writeJSON(PREFS_KEY, prefs)
+}
+
+export function loadTrips() {
+  const saved = readJSON(TRIPS_KEY, [])
+  if (!Array.isArray(saved)) return []
+  return saved
+    .filter((t) => t && typeof t === 'object' && t.id && t.location)
+    .slice(-60)
+}
+
+export function saveTrips(trips) {
+  return writeJSON(TRIPS_KEY, trips.slice(-60))
+}
+
+export function loadLastTrip() {
+  return readJSON(LAST_KEY, null)
+}
+
+export function saveLastTrip(trip) {
+  writeJSON(LAST_KEY, trip)
+}
+
+export function clearAll() {
+  try {
+    localStorage.removeItem(TRIPS_KEY)
+    localStorage.removeItem(PREFS_KEY)
+    localStorage.removeItem(LAST_KEY)
+    localStorage.removeItem('sunpath:sun-cache:v1')
+  } catch {
+    /* ignore */
+  }
+}
