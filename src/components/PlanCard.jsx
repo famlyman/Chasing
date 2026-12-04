@@ -206,7 +206,7 @@ export default function PlanCard({
                 </div>
                 <div className="leave-card__meta muted">
                   {routed ? 'Routed roads & trails' : 'Straight-line estimate'}
-                  {routed ? ' · OSRM/FOSSGIS' : ` × ${mode.routeFactor} factor`}
+                  {routed ? ` · ${route.data.provider}` : ` × ${mode.routeFactor} factor`}
                 </div>
               </>
             ) : (
@@ -276,7 +276,7 @@ export default function PlanCard({
               )}
 
               <p className="hint route-privacy">
-                Directions send your waypoints to the open FOSSGIS routing service. Turn them
+                Directions send your waypoints to open routing services (Valhalla, with FOSSGIS as fallback). Turn them
                 off to keep everything on this device.
               </p>
 

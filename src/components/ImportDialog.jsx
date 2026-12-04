@@ -39,7 +39,8 @@ export default function ImportDialog({ open, onClose, onImport, onToast }) {
       <div className="import-dialog">
         <p className="hint">
           Import a GPX or GeoJSON file exported from other map apps. Waypoints become stops. Tracks
-          can be imported too.
+          can be imported too. For Google Maps, use <strong>Maps (your places)</strong> →
+          <strong>Saved Places.json</strong>.
         </p>
         <input
           ref={inputRef}

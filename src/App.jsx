@@ -166,6 +166,8 @@ export default function App() {
   tripRef.current = trip
   const addModeRef = useRef(addMode)
   addModeRef.current = addMode
+  const selectedPinIdRef = useRef(selectedPinId)
+  selectedPinIdRef.current = selectedPinId
   const toastTimer = useRef(null)
   const panelScrollRef = useRef(null)
   const navRef = useRef(nav)
@@ -671,9 +673,14 @@ export default function App() {
       }
       if (!addModeRef.current) return
       const pin = createPin(lat, lng)
+      const keepTargetId =
+        current.pins.length > 0
+          ? (selectedPinIdRef.current || current.pins[current.pins.length - 1]?.id || null)
+          : null
       setTrip({ ...current, pins: [...current.pins, pin] })
-      setSelectedPinId(pin.id)
-      showToast('Stop added — name it in Stops')
+      if (keepTargetId) setSelectedPinId(keepTargetId)
+      else setSelectedPinId(pin.id)
+      showToast(keepTargetId ? 'Stop added — use target icon to plan around it' : 'Stop added — name it in Stops')
     },
     [showToast]
   )
@@ -730,10 +737,16 @@ export default function App() {
         return
       }
       const pin = { ...createPin(point.lat, point.lng), name: point.name || '' }
-      setTrip((current) => ({ ...current, pins: [...current.pins, pin] }))
-      setSelectedPinId(pin.id)
+      const current = tripRef.current
+      const keepTargetId =
+        current.pins.length > 0
+          ? (selectedPinIdRef.current || current.pins[current.pins.length - 1]?.id || null)
+          : null
+      setTrip((curr) => ({ ...curr, pins: [...curr.pins, pin] }))
+      if (keepTargetId) setSelectedPinId(keepTargetId)
+      else setSelectedPinId(pin.id)
       setFlyTo({ lat: pin.lat, lng: pin.lng, zoom: 14, nonce: Date.now() })
-      showToast('Stop added from search')
+      showToast(keepTargetId ? 'Stop added — use target icon to plan around it' : 'Stop added from search')
     },
     [showToast]
   )
@@ -1178,7 +1191,7 @@ export default function App() {
             <footer className="app-foot">
               <span>
                 Private by design · no account · trips stay on this device · directions send
-                waypoints to FOSSGIS
+                waypoints to Valhalla/FOSSGIS
               </span>
               <button className="link-btn" onClick={() => setDialog('trips')}>
                 About

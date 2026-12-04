@@ -1,11 +1,12 @@
 const TRIPS_KEY = 'sunpath:trips:v1'
-const PREFS_KEY = 'sunpath:prefs:v1'
+const PREFS_KEY = 'sunpath:prefs:v2'
+const LEGACY_PREFS_KEY = 'sunpath:prefs:v1'
 const LAST_KEY = 'sunpath:last-trip:v1'
 
 export const DEFAULT_PREFS = {
   units: 'imperial',
   mode: 'drive',
-  bufferMin: 15,
+  bufferMin: 30,
   darkTiles: true,
   addMode: true,
   routing: true,
@@ -40,7 +41,18 @@ function writeJSON(key, value) {
 }
 
 export function loadPrefs() {
-  const saved = readJSON(PREFS_KEY, null)
+  let saved = readJSON(PREFS_KEY, null)
+
+  if (!saved || typeof saved !== 'object') {
+    const legacy = readJSON(LEGACY_PREFS_KEY, null)
+    if (legacy && typeof legacy === 'object') {
+      saved = { ...legacy }
+      // v1 default was 15 minutes; migrate existing users to the safer 30.
+      if (saved.bufferMin === 15) saved.bufferMin = 30
+      writeJSON(PREFS_KEY, saved)
+    }
+  }
+
   return { ...DEFAULT_PREFS, ...(saved && typeof saved === 'object' ? saved : {}) }
 }
 
@@ -72,6 +84,7 @@ export function clearAll() {
   try {
     localStorage.removeItem(TRIPS_KEY)
     localStorage.removeItem(PREFS_KEY)
+    localStorage.removeItem(LEGACY_PREFS_KEY)
     localStorage.removeItem(LAST_KEY)
     localStorage.removeItem('sunpath:sun-cache:v1')
   } catch {

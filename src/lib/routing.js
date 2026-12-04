@@ -1,14 +1,22 @@
 import { haversine } from './geo'
 
 /*
- * Routing is provided by the Open Source Routing Machine (OSRM) on the
- * FOSSGIS public demo servers. No key is required. Waypoints are only sent
- * when directions are enabled, and the endpoint can be swapped for your own
- * OSRM instance with VITE_ROUTING_BASE.
+ * Routing uses Valhalla's public OpenStreetMap server first, with FOSSGIS OSRM
+ * as a fallback. Both are keyless. Valhalla's auto costing generally produces
+ * more realistic driving times than FOSSGIS's conservative default profile.
+ * Waypoints are only sent when directions are enabled. Set VITE_ROUTING_BASE
+ * to use your own FOSSGIS/OSRM instance as the fallback.
  */
 const DEFAULT_BASE = 'https://routing.openstreetmap.de'
 const BASE = import.meta.env?.VITE_ROUTING_BASE || DEFAULT_BASE
-console.log('Routing BASE:', BASE)
+const VALHALLA_URL = import.meta.env?.VITE_VALHALLA_URL || 'https://valhalla1.openstreetmap.de/route'
+
+const VALHALLA_COSTING = {
+  walk: 'pedestrian',
+  hike: 'pedestrian',
+  bike: 'bicycle',
+  drive: 'auto'
+}
 export function calculateTripStats(distanceM, durationS) {
   const driveTimeMin = durationS / 60
   const avgSpeedKmh = distanceM > 0 ? distanceM / 1000 / (durationS / 3600) : 0
@@ -121,7 +129,7 @@ export function maneuverIcon(step) {
   return 'straight'
 }
 
-function normalizeRoute(raw, mode) {
+function normalizeRoute(raw, mode, provider = 'OSRM · FOSSGIS') {
   const coordinates = (raw?.geometry?.coordinates || []).map(([lng, lat]) => ({ lat, lng }))
 
   const cumulative = [0]
@@ -136,7 +144,9 @@ function normalizeRoute(raw, mode) {
       const distance = Number(rawStep.distance) || 0
       const location = rawStep.maneuver?.location
       const step = {
-        instruction: stepInstruction(rawStep),
+        instruction:
+          (typeof rawStep.maneuver?.instruction === 'string' && rawStep.maneuver.instruction.trim()) ||
+          stepInstruction(rawStep),
         type: rawStep.maneuver?.type || '',
         modifier: rawStep.maneuver?.modifier || '',
         name: rawStep.name || '',
@@ -166,7 +176,7 @@ function normalizeRoute(raw, mode) {
 
   return {
     mode,
-    provider: 'OSRM · FOSSGIS',
+    provider,
     coordinates,
     cumulative,
     distance: Number(raw?.distance) || cumulative[cumulative.length - 1] || 0,
@@ -178,13 +188,7 @@ function normalizeRoute(raw, mode) {
   }
 }
 
-/** Fetch a routed line + turn-by-turn steps through the given points, in order. */
-export async function fetchRoute({ points, mode = 'walk', signal }) {
-  const clean = (points || []).filter(
-    (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)
-  )
-  if (clean.length < 2) return null
-
+async function fetchOsrmRoute({ clean, mode, signal }) {
   const profile = PROFILE_BY_MODE[mode] || PROFILE_BY_MODE.walk
   const coordinates = clean
     .map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`)
@@ -219,7 +223,62 @@ export async function fetchRoute({ points, mode = 'walk', signal }) {
     )
   }
 
-  return normalizeRoute(data.routes[0], mode)
+  return normalizeRoute(data.routes[0], mode, 'OSRM · FOSSGIS')
+}
+
+async function fetchValhallaRoute({ clean, mode, signal }) {
+  const costing = VALHALLA_COSTING[mode] || VALHALLA_COSTING.walk
+  const body = {
+    locations: clean.map((p) => ({ lat: p.lat, lon: p.lng })),
+    costing,
+    units: 'kilometers',
+    format: 'osrm',
+    shape_format: 'geojson',
+    directions_options: { units: 'kilometers' }
+  }
+
+  let response
+  try {
+    response = await fetch(VALHALLA_URL, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify(body)
+    })
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    throw new Error('Could not reach the routing service.')
+  }
+
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || data.code !== 'Ok' || !Array.isArray(data.routes) || !data.routes.length) {
+    throw new Error(data.message || data.error || `Routing service is unavailable (${response.status}).`)
+  }
+
+  return normalizeRoute(data.routes[0], mode, 'Valhalla · OSM')
+}
+
+/** Fetch a routed line + turn-by-turn steps through the given points, in order. */
+export async function fetchRoute({ points, mode = 'walk', signal }) {
+  const clean = (points || []).filter(
+    (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)
+  )
+  if (clean.length < 2) return null
+
+  try {
+    return await fetchValhallaRoute({ clean, mode, signal })
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    try {
+      return await fetchOsrmRoute({ clean, mode, signal })
+    } catch (fallbackErr) {
+      if (fallbackErr?.name === 'AbortError') throw fallbackErr
+      throw err
+    }
+  }
 }
 
 /** Distance and duration from the start of the route to the end of pin[pinIndex]. */

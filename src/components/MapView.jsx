@@ -114,7 +114,7 @@ export default function MapView({
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · ' +
         '<a href="https://sunrise-sunset.org" target="_blank" rel="noreferrer">Sun data</a> · ' +
-        '<a href="https://routing.openstreetmap.de" target="_blank" rel="noreferrer">Routing by FOSSGIS/OSRM</a>'
+        '<a href="https://valhalla1.openstreetmap.de" target="_blank" rel="noreferrer">Routing by Valhalla/OSM</a>'
     }).addTo(map)
 
     map.createPane('sun')

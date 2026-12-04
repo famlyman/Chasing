@@ -139,9 +139,17 @@ export default function TripsDialog({
                 target="_blank"
                 rel="noreferrer"
               >
+                Valhalla
+              </a>{' '}
+              and{' '}
+              <a
+                href="https://routing.openstreetmap.de"
+                target="_blank"
+                rel="noreferrer"
+              >
                 FOSSGIS/OSRM
               </a>{' '}
-              routing service. Turn directions off to use straight-line estimates instead.
+              routing services. Turn directions off to use straight-line estimates instead.
             </li>
             <li>
               Sun times come from the{' '}

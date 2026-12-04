@@ -184,6 +184,8 @@ svg {
 
 .map-area {
   position: relative;
+  z-index: 0;
+  isolation: isolate;
   min-height: 0;
   overflow: hidden;
   background: #0a0f18;
@@ -2256,7 +2258,7 @@ input[type='date'] {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2511,7 +2513,7 @@ input[type='date'] {
 
 .toast {
   position: fixed;
-  z-index: 120;
+  z-index: 1100;
   left: 50%;
   bottom: calc(18px + var(--safe-bottom));
   transform: translateX(-50%);
