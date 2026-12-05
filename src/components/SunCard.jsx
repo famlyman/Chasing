@@ -17,7 +17,9 @@ export default function SunCard({
   onDateChange,
   onRetry,
   showMoon = false,
-  onToggleMoon
+  onToggleMoon,
+  showRealtime = false,
+  onToggleRealtime
 }) {
   const data = sun.data
   const tz = data?.tzid
@@ -195,6 +197,16 @@ export default function SunCard({
                 title="Show moonrise and moonset directions on the map"
               >
                 <Icon name="moon" size={13} /> Moon direction {showMoon ? 'on' : 'off'}
+              </button>
+            </div>
+            <div className="sun-detail sun-detail--wide">
+              <button
+                className={`chip-btn${showRealtime ? ' is-on' : ''}`}
+                onClick={onToggleRealtime}
+                aria-pressed={showRealtime}
+                title="Show current sun and moon position on the map (real-time)"
+              >
+                <Icon name="sun" size={13} /> Real-time {showRealtime ? 'on' : 'off'}
               </button>
             </div>
           </div>

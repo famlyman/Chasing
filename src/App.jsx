@@ -956,6 +956,7 @@ export default function App() {
             sunData={sun.data}
             moonEvents={moonEvents}
             showMoon={prefs.showMoon}
+            showRealtime={prefs.showRealtime}
             event={trip.event}
             darkTiles={prefs.darkTiles}
             addMode={addMode}
@@ -1110,6 +1111,8 @@ export default function App() {
                 onRetry={() => setSunNonce((n) => n + 1)}
                 showMoon={prefs.showMoon}
                 onToggleMoon={() => changePrefs({ showMoon: !prefs.showMoon })}
+                showRealtime={prefs.showRealtime}
+                onToggleRealtime={() => changePrefs({ showRealtime: !prefs.showRealtime })}
               />
               <LocationCard
                 location={trip.location}

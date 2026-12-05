@@ -41,3 +41,40 @@ export function moonPosition(dateInput, lat, lng) {
 
   return { azimuth, altitude }
 }
+
+/**
+ * Approximate apparent sun position for a given moment.
+ * Accurate to roughly ~0.5-1 degree, plenty for a visual direction ray.
+ */
+export function sunPosition(dateInput, lat, lng) {
+  const ms = dateInput instanceof Date ? dateInput.getTime() : new Date(dateInput).getTime()
+  if (!Number.isFinite(ms) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+
+  const d = julian(ms) - 2451545.0
+  // Mean longitude of the Sun
+  const L = norm360(280.460 + 0.9856474 * d)
+  // Mean anomaly of the Sun
+  const g = norm360(357.528 + 0.9856003 * d)
+  // Ecliptic longitude
+  const lambda = norm360(L + 1.915 * Math.sin(rad(g)) + 0.020 * Math.sin(rad(2 * g)))
+  // Obliquity of the ecliptic
+  const eps = rad(23.439 - 0.0000004 * d)
+
+  const ra = norm360(
+    deg(Math.atan2(Math.sin(rad(lambda)) * Math.cos(eps), Math.cos(rad(lambda))))
+  )
+  const dec = deg(Math.asin(Math.sin(eps) * Math.sin(rad(lambda))))
+
+  const gmst = norm360(280.46061837 + 360.98564736629 * (julian(ms) - 2451545))
+  const lst = norm360(gmst + lng)
+  const H = rad(norm360(lst - ra + 180) - 180)
+  const phi = rad(lat)
+  const decR = rad(dec)
+
+  const altitude = deg(Math.asin(Math.sin(phi) * Math.sin(decR) + Math.cos(phi) * Math.cos(decR) * Math.cos(H)))
+  const azimuth = norm360(
+    deg(Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(decR) * Math.cos(phi)))
+  )
+
+  return { azimuth, altitude }
+}

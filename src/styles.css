@@ -2860,6 +2860,13 @@ input[type='date'] {
   border-color: rgba(169, 200, 255, 0.35);
 }
 
+.map-tip--realtime {
+  font-weight: 700;
+  font-size: 11px;
+  border-color: rgba(255, 180, 77, 0.5);
+  color: #ffe3b3;
+}
+
 /* ---------- media / import ---------- */
 .media-card .row { margin: 8px 0 10px; flex-wrap: wrap; }
 .media-upload { position: relative; overflow: hidden; }

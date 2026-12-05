@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { destination, formatClock } from '../lib/geo'
-import { getEvent, otherEvent } from '../lib/sun'
+import { destination, formatClock, compass } from '../lib/geo'
+import { getEvent, otherEvent, getRealtimePositions } from '../lib/sun'
 import { splitRoute } from '../lib/routing'
 
 export const KIND_META = {
@@ -75,6 +75,7 @@ export default function MapView({
   sunData,
   moonEvents = [],
   showMoon = false,
+  showRealtime = false,
   event = 'sunrise',
   darkTiles = true,
   addMode = false,
@@ -394,6 +395,182 @@ export default function MapView({
       })
     }
   }, [location, sunData, event, pins, selectedPinId, showMoon, moonEvents])
+
+  /* ---------- real-time sun/moon position ---------- */
+  useEffect(() => {
+    const layer = layersRef.current.sun
+    if (!layer) return
+    if (!location || !sunData || !showRealtime) return
+
+    const selectedPin = pins.find((p) => p.id === selectedPinId)
+    const origin = selectedPin || location
+    const suffix = selectedPin ? ' from this stop' : ''
+
+    const updateRealtime = () => {
+      layer.clearLayers()
+      // Re-draw event rays first (they're in the same layer)
+      const current = getEvent(sunData, event)
+      const other = getEvent(sunData, otherEvent(event))
+
+      if (other.azimuth != null) {
+        L.polyline(rayPoints(origin, other.azimuth, 2600), {
+          pane: 'sun',
+          color: other.color,
+          weight: 1.5,
+          opacity: 0.35,
+          dashArray: '1 7',
+          interactive: true
+        }).addTo(layer).bindTooltip(
+          `${other.label} · ${formatClock(other.time, sunData.tzid) || '—'} · ${Math.round(other.azimuth)}°`,
+          { direction: 'top', className: 'map-tip' }
+        )
+      }
+
+      if (current.azimuth != null) {
+        L.polygon(rayPoints(origin, current.azimuth, 4600, 15), {
+          pane: 'sun',
+          color: 'transparent',
+          fillColor: current.color,
+          fillOpacity: 0.09,
+          interactive: false
+        }).addTo(layer)
+
+        L.polyline(rayPoints(origin, current.azimuth, 4600), {
+          pane: 'sun',
+          color: current.color,
+          weight: 2.25,
+          opacity: 0.9,
+          dashArray: '5 8',
+          interactive: false
+        }).addTo(layer)
+
+        L.circleMarker(destination(origin, current.azimuth, 4400), {
+          pane: 'sun',
+          radius: 6,
+          color: current.color,
+          weight: 2,
+          fillColor: current.color,
+          fillOpacity: 1
+        })
+          .addTo(layer)
+          .bindTooltip(
+            `${current.label}${suffix} · ${formatClock(current.time, sunData.tzid) || '—'} · ${Math.round(current.azimuth)}°`,
+            { permanent: true, direction: 'top', offset: [0, -8], className: 'map-tip map-tip--sun' }
+          )
+      }
+
+      if (showMoon) {
+        moonEvents.forEach((moon) => {
+          if (moon?.azimuth == null) return
+          L.polygon(rayPoints(origin, moon.azimuth, 3400, 11), {
+            pane: 'sun',
+            color: 'transparent',
+            fillColor: moon.color,
+            fillOpacity: 0.07,
+            interactive: false
+          }).addTo(layer)
+
+          L.polyline(rayPoints(origin, moon.azimuth, 3400), {
+            pane: 'sun',
+            color: moon.color,
+            weight: 1.8,
+            opacity: 0.85,
+            dashArray: '2 8',
+            interactive: false
+          }).addTo(layer)
+
+          L.circleMarker(destination(origin, moon.azimuth, 3200), {
+            pane: 'sun',
+            radius: 4.5,
+            color: moon.color,
+            weight: 2,
+            fillColor: '#0b0f1a',
+            fillOpacity: 0.9
+          })
+            .addTo(layer)
+            .bindTooltip(
+              `${moon.label}${suffix} · ${formatClock(moon.time, sunData.tzid) || '—'} · ${Math.round(moon.azimuth)}°`,
+              { permanent: true, direction: 'top', offset: [0, -7], className: 'map-tip map-tip--moon' }
+            )
+        })
+      }
+
+      // Now draw real-time positions
+      const realtime = getRealtimePositions(origin.lat, origin.lng)
+      if (!realtime) return
+
+      // Sun: solid orange ray, length based on altitude (longer when higher)
+      if (realtime.sun) {
+        const { azimuth, altitude } = realtime.sun
+        const isUp = altitude > 0
+        const radius = isUp ? 5000 : 3000 // Shorter when below horizon
+        const weight = isUp ? 3 : 1.5
+        const opacity = isUp ? 1 : 0.5
+        const color = '#ffb44d'
+
+        L.polyline(rayPoints(origin, azimuth, radius), {
+          pane: 'sun',
+          color,
+          weight,
+          opacity,
+          interactive: false
+        }).addTo(layer)
+
+        L.circleMarker(destination(origin, azimuth, radius - 200), {
+          pane: 'sun',
+          radius: 7,
+          color,
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 1
+        })
+          .addTo(layer)
+          .bindTooltip(
+            `☀ Sun now${suffix} · ${Math.round(azimuth)}° ${compass(azimuth)} · alt ${Math.round(altitude)}°${isUp ? ' (above horizon)' : ' (below horizon)'}`,
+            { permanent: true, direction: 'top', offset: [0, -8], className: 'map-tip map-tip--realtime' }
+          )
+      }
+
+      // Moon: solid blue ray
+      if (realtime.moon) {
+        const { azimuth, altitude } = realtime.moon
+        const isUp = altitude > 0
+        const radius = isUp ? 4000 : 2500
+        const weight = isUp ? 2.5 : 1.5
+        const opacity = isUp ? 0.95 : 0.5
+        const color = '#a9c8ff'
+
+        L.polyline(rayPoints(origin, azimuth, radius), {
+          pane: 'sun',
+          color,
+          weight,
+          opacity,
+          interactive: false
+        }).addTo(layer)
+
+        L.circleMarker(destination(origin, azimuth, radius - 200), {
+          pane: 'sun',
+          radius: 6,
+          color,
+          weight: 2,
+          fillColor: '#0b0f1a',
+          fillOpacity: 0.9
+        })
+          .addTo(layer)
+          .bindTooltip(
+            `☾ Moon now${suffix} · ${Math.round(azimuth)}° ${compass(azimuth)} · alt ${Math.round(altitude)}°${isUp ? ' (above horizon)' : ' (below horizon)'}`,
+            { permanent: true, direction: 'top', offset: [0, -7], className: 'map-tip map-tip--realtime' }
+          )
+      }
+    }
+
+    // Initial draw
+    updateRealtime()
+
+    // Update every minute
+    const interval = setInterval(updateRealtime, 60000)
+    return () => clearInterval(interval)
+  }, [location, sunData, event, pins, selectedPinId, showMoon, moonEvents, showRealtime])
 
   /* ---------- recorded track ---------- */
   useEffect(() => {

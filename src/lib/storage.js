@@ -11,7 +11,8 @@ export const DEFAULT_PREFS = {
   addMode: true,
   routing: true,
   speak: true,
-  showMoon: true
+  showMoon: true,
+  showRealtime: false
 }
 
 export const MODES = {

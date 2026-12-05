@@ -1,5 +1,5 @@
 import { localMinutes } from './geo'
-import { moonPosition } from './moon'
+import { moonPosition, sunPosition } from './moon'
 
 const CACHE_KEY = 'sunpath:sun-cache:v1'
 const CACHE_LIMIT = 400
@@ -152,6 +152,16 @@ export function getMoonEvents(data, lat, lng) {
       illumination: data?.moon_illumination ?? null
     }
   })
+}
+
+/** Current sun and moon position (azimuth/altitude) for a given moment and location. */
+export function getRealtimePositions(lat, lng, date = new Date()) {
+  const ms = date instanceof Date ? date.getTime() : new Date(date).getTime()
+  if (!Number.isFinite(ms) || !Number.isFinite(lat) || !Number.isFinite(lng)) return null
+  return {
+    sun: sunPosition(ms, lat, lng),
+    moon: moonPosition(ms, lat, lng)
+  }
 }
 
 /** Colour bands for a day, in minutes after local midnight. */export function dayPhases(data) {
