@@ -37,7 +37,7 @@ import {
   loadPlaces,
   savePlaces,
   addPlace,
-  updatePlace,
+  updatePlace as updatePlaceStorage,
   removePlace as removePlaceStorage
 } from './lib/storage'
 
@@ -827,7 +827,7 @@ export default function App() {
   )
 
   const updatePlace = (id, patch) => {
-    const updated = updatePlace(id, patch)
+    const updated = updatePlaceStorage(id, patch)
     if (updated) {
       setPlaces((prev) => prev.map((p) => (p.id === id ? updated : p)))
     }
