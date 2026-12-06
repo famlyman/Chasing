@@ -571,6 +571,9 @@ svg {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   border-left: 1px solid var(--line);
   background: linear-gradient(180deg, #0a101b, #080c15 70%);
 }
@@ -578,13 +581,17 @@ svg {
 .panel-scroll {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   overflow-y: auto;
-  overflow-x: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 13px 14px calc(18px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-sizing: border-box;
 }
 
 .tabpanel {
@@ -592,7 +599,10 @@ svg {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
   overflow-wrap: anywhere;
+  box-sizing: border-box;
 }
 
 .tabs {
@@ -1401,6 +1411,7 @@ input[type='date'] {
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
+  max-width: 100%;
 }
 
 .target-row__label {
@@ -1439,6 +1450,8 @@ input[type='date'] {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .leave-card__top {
@@ -1604,6 +1617,7 @@ input[type='date'] {
   margin-top: 14px;
   padding-top: 13px;
   border-top: 1px dashed var(--line);
+  max-width: 100%;
 }
 
 .compass {
@@ -1884,6 +1898,8 @@ input[type='date'] {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.015);
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .route-block__head {
