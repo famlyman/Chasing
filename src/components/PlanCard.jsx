@@ -32,6 +32,7 @@ export default function PlanCard({
   event,
   location,
   pins,
+  places,
   selectedPinId,
   onSelectPin,
   prefs,
@@ -271,6 +272,25 @@ export default function PlanCard({
                       }}
                     >
                       {p.name || `Stop ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {places.length > 0 && (
+                <div className="target-picker__section">
+                  <span className="target-picker__heading">Saved places</span>
+                  {places.map((place, i) => (
+                    <button
+                      key={place.id}
+                      className="target-picker__item"
+                      onClick={() => {
+                        onAddStopAt?.({ lat: place.lat, lng: place.lng, name: place.name, kind: place.kind, note: place.note })
+                        setShowPicker(false)
+                        setSearchQuery(place.name)
+                      }}
+                    >
+                      {place.name}
                     </button>
                   ))}
                 </div>

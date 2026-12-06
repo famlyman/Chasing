@@ -1236,6 +1236,7 @@ export default function App() {
                 event={trip.event}
                 location={trip.location}
                 pins={trip.pins}
+                places={places}
                 selectedPinId={selectedPinId}
                 onSelectPin={setSelectedPinId}
                 prefs={prefs}
