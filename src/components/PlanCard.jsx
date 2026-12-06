@@ -134,6 +134,9 @@ export default function PlanCard({
       clearTimeout(closeTimerRef.current)
       closeTimerRef.current = null
     }
+    if (typeof window !== 'undefined' && import.meta.env.PROD) {
+      console.log('[PlanCard] openPicker called, showPicker will be true')
+    }
     setShowPicker(true)
   }
 
@@ -149,9 +152,9 @@ export default function PlanCard({
     }
   }
 
-  // Force Vercel rebuild marker: v1.3.3
+  // Force Vercel rebuild marker: v1.3.4
   if (typeof window !== 'undefined' && import.meta.env.PROD) {
-    console.log('[PlanCard] v1.3.3 loaded')
+    console.log('[PlanCard] v1.3.4 loaded')
   }
 
   const requestSearch = async (text) => {
@@ -267,6 +270,7 @@ export default function PlanCard({
                 onKeyDown={handleSearchKeyDown}
                 onFocus={openPicker}
                 onClick={openPicker}
+                onMouseDown={openPicker}
                 onBlur={(e) => closePicker(300)}
                 readOnly={tapMapMode}
                 autoComplete="off"
