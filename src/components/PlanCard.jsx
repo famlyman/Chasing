@@ -307,7 +307,7 @@ export default function PlanCard({
               {prefs.routing !== false && route?.data && route.data.mode === prefs.mode && !nav?.active && (
                 <button className="btn btn--block btn--accent" onClick={onStartNavigation}>
                   <Icon name="play" size={17} />
-                  Start travel to {pin.name || 'this stop'}
+                  Start Trip
                 </button>
               )}
             </div>
