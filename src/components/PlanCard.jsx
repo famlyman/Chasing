@@ -126,6 +126,28 @@ export default function PlanCard({
   const [showPicker, setShowPicker] = useState(false)
   const [tapMapMode, setTapMapMode] = useState(false)
   const searchRef = useRef({ id: 0, timer: null, controller: null })
+  const pickerRef = useRef(null)
+  const closeTimerRef = useRef(null)
+
+  const openPicker = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    setShowPicker(true)
+  }
+
+  const closePicker = (delay = 300) => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+    closeTimerRef.current = setTimeout(() => setShowPicker(false), delay)
+  }
+
+  const cancelClose = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
 
   const requestSearch = async (text) => {
     searchRef.current.controller?.abort()
@@ -185,12 +207,12 @@ export default function PlanCard({
     setSearchQuery('')
     setSearchResults([])
     setSearchError('')
-    setShowPicker(false)
+    closePicker(0)
   }
 
   const handleTapMapPick = () => {
     setTapMapMode(true)
-    setShowPicker(false)
+    closePicker(0)
     onAddStop()
   }
 
@@ -238,25 +260,22 @@ export default function PlanCard({
                 placeholder={pins.length ? 'Search or pick a stop…' : 'Search places or tap map to pick…'}
                 onChange={handleSearch}
                 onKeyDown={handleSearchKeyDown}
-                onFocus={() => setShowPicker(true)}
-                onClick={() => setShowPicker(true)}
-                onBlur={(e) => {
-                  // Delay to allow click on results
-                  setTimeout(() => setShowPicker(false), 150)
-                }}
+                onFocus={openPicker}
+                onClick={openPicker}
+                onBlur={(e) => closePicker(300)}
                 readOnly={tapMapMode}
                 autoComplete="off"
                 spellCheck="false"
               />
               {tapMapMode && (
-                <span className="target-combobox__badge" onClick={(e) => { e.stopPropagation(); setTapMapMode(false); }}>
+                <span className="target-combobox__badge" onClick={(e) => { e.stopPropagation(); setTapMapMode(false); cancelClose(); }}>
                   <Icon name="x" size={12} /> Tap map to pick
                 </span>
               )}
               <button
                 type="button"
                 className="target-combobox__toggle"
-                onClick={(e) => { e.stopPropagation(); setShowPicker(!showPicker); }}
+                onClick={(e) => { e.stopPropagation(); showPicker ? closePicker(0) : openPicker(); }}
                 aria-label={showPicker ? 'Close destination picker' : 'Open destination picker'}
                 aria-expanded={showPicker}
               >
@@ -266,7 +285,14 @@ export default function PlanCard({
           </div>
 
           {showPicker && (
-            <div className="target-picker">
+            <div
+              className="target-picker"
+              ref={pickerRef}
+              onMouseDown={cancelClose}
+              onTouchStart={cancelClose}
+              onMouseEnter={cancelClose}
+              onMouseLeave={() => closePicker(150)}
+            >
               {pins.length > 0 && (
                 <div className="target-picker__section">
                   <span className="target-picker__heading">Trip stops</span>
@@ -276,7 +302,7 @@ export default function PlanCard({
                       className={`target-picker__item${p.id === pin?.id ? ' is-selected' : ''}`}
                       onClick={() => {
                         onSelectPin(p.id)
-                        setShowPicker(false)
+                        closePicker(0)
                         setSearchQuery(p.name)
                       }}
                     >
@@ -295,7 +321,7 @@ export default function PlanCard({
                       className="target-picker__item"
                       onClick={() => {
                         onAddStopAt?.({ lat: place.lat, lng: place.lng, name: place.name, kind: place.kind, note: place.note })
-                        setShowPicker(false)
+                        closePicker(0)
                         setSearchQuery(place.name)
                       }}
                     >
