@@ -149,6 +149,8 @@ export default function PlanCard({
     }
   }
 
+  // Force Vercel rebuild marker: v1.3.2
+
   const requestSearch = async (text) => {
     searchRef.current.controller?.abort()
     const controller = new AbortController()
