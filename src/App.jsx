@@ -38,7 +38,7 @@ import {
   savePlaces,
   addPlace,
   updatePlace,
-  removePlace
+  removePlace as removePlaceStorage
 } from './lib/storage'
 
 const uid = () =>
@@ -842,7 +842,7 @@ export default function App() {
       showToast('All saved places cleared')
       return
     }
-    removePlace(id)
+    removePlaceStorage(id)
     setPlaces((prev) => prev.filter((p) => p.id !== id))
     if (id === selectedPlaceId) {
       setSelectedPlaceId(null)
