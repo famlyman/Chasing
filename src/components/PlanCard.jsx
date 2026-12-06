@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MODES } from '../lib/storage'
 import { getEvent } from '../lib/sun'
 import { geocode } from '../lib/geocoding'
@@ -125,9 +126,11 @@ export default function PlanCard({
   const [searchError, setSearchError] = useState('')
   const [showPicker, setShowPicker] = useState(false)
   const [tapMapMode, setTapMapMode] = useState(false)
+  const [pickerPosition, setPickerPosition] = useState({ top: 0, left: 0, width: 0 })
   const searchRef = useRef({ id: 0, timer: null, controller: null })
   const pickerRef = useRef(null)
   const closeTimerRef = useRef(null)
+  const targetComboboxRef = useRef(null)
 
   const openPicker = () => {
     if (closeTimerRef.current) {
@@ -136,6 +139,11 @@ export default function PlanCard({
     }
     if (typeof window !== 'undefined' && import.meta.env.PROD) {
       console.log('[PlanCard] openPicker called, showPicker will be true')
+    }
+    // Calculate picker position from combobox
+    if (targetComboboxRef.current) {
+      const rect = targetComboboxRef.current.getBoundingClientRect()
+      setPickerPosition({ top: rect.bottom + 6, left: rect.left, width: rect.width })
     }
     setShowPicker(true)
   }
@@ -152,9 +160,9 @@ export default function PlanCard({
     }
   }
 
-  // Force Vercel rebuild marker: v1.3.4
+  // Force Vercel rebuild marker: v1.3.5
   if (typeof window !== 'undefined' && import.meta.env.PROD) {
-    console.log('[PlanCard] v1.3.4 loaded')
+    console.log('[PlanCard] v1.3.5 loaded')
   }
 
   const requestSearch = async (text) => {
@@ -259,7 +267,7 @@ export default function PlanCard({
             <label className="target-row__label" htmlFor="target-stop">
               <Icon name="pin" size={14} /> Viewing stop
             </label>
-            <div className="target-combobox" role="combobox" aria-expanded={showPicker}>
+            <div className="target-combobox" role="combobox" aria-expanded={showPicker} ref={targetComboboxRef}>
               <input
                 id="target-stop"
                 type="text"
@@ -293,7 +301,7 @@ export default function PlanCard({
             </div>
           </div>
 
-          {showPicker && (
+          {showPicker && createPortal(
             <div
               className="target-picker"
               ref={pickerRef}
@@ -301,6 +309,13 @@ export default function PlanCard({
               onTouchStart={cancelClose}
               onMouseEnter={cancelClose}
               onMouseLeave={() => closePicker(150)}
+              style={{
+                position: 'fixed',
+                top: pickerPosition.top,
+                left: pickerPosition.left,
+                width: pickerPosition.width,
+                zIndex: 9999
+              }}
             >
               {pins.length > 0 && (
                 <div className="target-picker__section">
@@ -372,7 +387,8 @@ export default function PlanCard({
                   </p>
                 )}
               </div>
-            </div>
+            </div>,
+            document.body
           )}
 
           {nav?.active && (
