@@ -357,8 +357,9 @@ export default function WaypointsCard({
                         <input
                           className="stop-name"
                           value={place.name}
-                          readOnly
                           placeholder={`Place ${index + 1}`}
+                          maxLength={80}
+                          onChange={(e) => onUpdatePlace(place.id, { name: e.target.value })}
                           aria-label={`Name of place ${index + 1}`}
                         />
                         <div className="stop-meta">
@@ -393,14 +394,6 @@ export default function WaypointsCard({
                           title="Add to trip"
                         >
                           <Icon name="plus" size={15} />
-                        </button>
-                        <button
-                          className="mini-btn"
-                          onClick={() => onUpdatePlace(place.id, { name: place.name })} // trigger edit mode
-                          aria-label="Edit this place"
-                          title="Edit"
-                        >
-                          <Icon name="edit" size={15} />
                         </button>
                         <button
                           className="mini-btn"
