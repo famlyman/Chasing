@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MODES } from '../lib/storage'
 import { getEvent } from '../lib/sun'
+import { geocode } from '../lib/geocoding'
 import {
   angleDiff,
   bearing,
@@ -36,6 +37,7 @@ export default function PlanCard({
   prefs,
   onPrefsChange,
   onAddStop,
+  onAddStopAt,
   onUseLocation,
   locating,
   route,
@@ -115,6 +117,82 @@ export default function PlanCard({
     }
   }
 
+  /* ---------- destination picker (combobox with search + tap-map) ---------- */
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchError, setSearchError] = useState('')
+  const [showPicker, setShowPicker] = useState(false)
+  const [tapMapMode, setTapMapMode] = useState(false)
+  const searchRef = useRef({ id: 0, timer: null, controller: null })
+
+  const requestSearch = async (text) => {
+    searchRef.current.controller?.abort()
+    const controller = new AbortController()
+    const id = searchRef.current.id + 1
+    searchRef.current = { ...searchRef.current, id, controller }
+
+    setIsSearching(true)
+    setSearchError('')
+    try {
+      const results = await geocode(text, controller.signal)
+      if (searchRef.current.id !== id) return
+      setSearchResults(results)
+    } catch (err) {
+      if (err?.name === 'AbortError' || searchRef.current.id !== id) return
+      setSearchResults([])
+      setSearchError(err?.message || 'Search failed.')
+    } finally {
+      if (searchRef.current.id === id) setIsSearching(false)
+    }
+  }
+
+  const runSearch = (query, immediate = false) => {
+    const text = query.trim()
+    if (text.length < 2) {
+      clearTimeout(searchRef.current.timer)
+      searchRef.current.controller?.abort()
+      setSearchResults([])
+      setSearchError('')
+      setIsSearching(false)
+      return
+    }
+    clearTimeout(searchRef.current.timer)
+    if (immediate) {
+      requestSearch(text)
+      return
+    }
+    const timer = setTimeout(() => requestSearch(text), 300)
+    searchRef.current = { ...searchRef.current, timer }
+  }
+
+  const handleSearch = (e) => {
+    const query = e.target.value
+    setSearchQuery(query)
+    runSearch(query)
+  }
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    runSearch(searchQuery, true)
+  }
+
+  const selectSearchResult = (res) => {
+    onAddStopAt?.({ lat: res.lat, lng: res.lng, name: res.name })
+    searchRef.current.controller?.abort()
+    setSearchQuery('')
+    setSearchResults([])
+    setSearchError('')
+    setShowPicker(false)
+  }
+
+  const handleTapMapPick = () => {
+    setTapMapMode(true)
+    setShowPicker(false)
+    onAddStop()
+  }
+
   return (
     <section className="card plan-card">
       <div className="card-head">
@@ -147,34 +225,91 @@ export default function PlanCard({
       ) : (
         <>
           <div className="target-row">
-            {pins.length ? (
-              <>
-                <label className="target-row__label" htmlFor="target-stop">
-                  <Icon name="pin" size={14} /> Viewing stop
-                </label>
-                <select
-                  id="target-stop"
-                  value={pin?.id || ''}
-                  onChange={(e) => onSelectPin(e.target.value)}
-                >
-                  {pins.map((p, i) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name || `Stop ${i + 1}`}
-                    </option>
-                  ))}
-                </select>
-              </>
-            ) : (
-              <>
-                <span className="field__label">
-                  <Icon name="pin" size={14} /> Viewing stop
+            <label className="target-row__label" htmlFor="target-stop">
+              <Icon name="pin" size={14} /> Viewing stop
+            </label>
+            <div className="target-combobox" role="combobox" aria-expanded={showPicker}>
+              <input
+                id="target-stop"
+                type="text"
+                className="target-combobox__input"
+                value={searchQuery || (pin ? pin.name : '')}
+                placeholder={pins.length ? 'Search or pick a stop…' : 'Search places or tap map to pick…'}
+                onChange={handleSearch}
+                onKeyDown={handleSearchKeyDown}
+                onFocus={() => setShowPicker(true)}
+                onBlur={(e) => {
+                  // Delay to allow click on results
+                  setTimeout(() => setShowPicker(false), 150)
+                }}
+                readOnly={tapMapMode}
+                autoComplete="off"
+                spellCheck="false"
+              />
+              {tapMapMode && (
+                <span className="target-combobox__badge" onClick={() => setTapMapMode(false)}>
+                  <Icon name="x" size={12} /> Tap map to pick
                 </span>
-                <button className="link-btn" onClick={onAddStop}>
-                  + Add a stop on the map
-                </button>
-              </>
-            )}
+              )}
+              <Icon name={showPicker ? 'up' : 'down'} size={16} className="target-combobox__icon" />
+            </div>
           </div>
+
+          {showPicker && (
+            <div className="target-picker">
+              {pins.length > 0 && (
+                <div className="target-picker__section">
+                  <span className="target-picker__heading">Trip stops</span>
+                  {pins.map((p, i) => (
+                    <button
+                      key={p.id}
+                      className={`target-picker__item${p.id === pin?.id ? ' is-selected' : ''}`}
+                      onClick={() => {
+                        onSelectPin(p.id)
+                        setShowPicker(false)
+                        setSearchQuery(p.name)
+                      }}
+                    >
+                      {p.name || `Stop ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="target-picker__section">
+                <span className="target-picker__heading">Search places</span>
+                {isSearching && <span className="loading-spinner" style={{ marginLeft: 'auto' }} />}
+                {searchError && <div className="target-picker__error">{searchError}</div>}
+                {searchResults.map((res, i) => (
+                  <button
+                    key={i}
+                    className="target-picker__item"
+                    onClick={() => selectSearchResult(res)}
+                  >
+                    {res.name}
+                  </button>
+                ))}
+                {!searchResults.length && !isSearching && searchQuery.length >= 2 && (
+                  <div className="target-picker__empty">No places found for "{searchQuery}"</div>
+                )}
+              </div>
+
+              <div className="target-picker__section">
+                <button
+                  className={`target-picker__action${tapMapMode ? ' is-active' : ''}`}
+                  onClick={handleTapMapPick}
+                >
+                  <Icon name={tapMapMode ? 'check' : 'map-pin'} size={14} />
+                  {tapMapMode ? 'Tap map to pick location…' : 'Tap map to pick a spot'}
+                </button>
+                {tapMapMode && (
+                  <p className="target-picker__hint">
+                    Tap anywhere on the map to drop a viewing stop. Tap the badge above to cancel.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
 
           {nav?.active && (
             <NavigationCard

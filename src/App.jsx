@@ -1241,6 +1241,7 @@ export default function App() {
                 prefs={prefs}
                 onPrefsChange={changePrefs}
                 onAddStop={startAddMode}
+                onAddStopAt={addStopAt}
                 onUseLocation={locate}
                 locating={locating}
                 route={currentRoute}
