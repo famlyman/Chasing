@@ -149,7 +149,10 @@ export default function PlanCard({
     }
   }
 
-  // Force Vercel rebuild marker: v1.3.2
+  // Force Vercel rebuild marker: v1.3.3
+  if (typeof window !== 'undefined' && import.meta.env.PROD) {
+    console.log('[PlanCard] v1.3.3 loaded')
+  }
 
   const requestSearch = async (text) => {
     searchRef.current.controller?.abort()
