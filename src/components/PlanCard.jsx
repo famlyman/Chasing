@@ -229,10 +229,7 @@ export default function PlanCard({
             <label className="target-row__label" htmlFor="target-stop">
               <Icon name="pin" size={14} /> Viewing stop
             </label>
-            <div className="target-combobox" role="combobox" aria-expanded={showPicker} onClick={(e) => {
-              // Only toggle if clicking the wrapper, not the input/badge/icon
-              if (e.target === e.currentTarget) setShowPicker(!showPicker)
-            }}>
+            <div className="target-combobox" role="combobox" aria-expanded={showPicker}>
               <input
                 id="target-stop"
                 type="text"
@@ -256,7 +253,15 @@ export default function PlanCard({
                   <Icon name="x" size={12} /> Tap map to pick
                 </span>
               )}
-              <Icon name={showPicker ? 'up' : 'down'} size={16} className="target-combobox__icon" />
+              <button
+                type="button"
+                className="target-combobox__toggle"
+                onClick={(e) => { e.stopPropagation(); setShowPicker(!showPicker); }}
+                aria-label={showPicker ? 'Close destination picker' : 'Open destination picker'}
+                aria-expanded={showPicker}
+              >
+                <Icon name={showPicker ? 'up' : 'down'} size={16} />
+              </button>
             </div>
           </div>
 

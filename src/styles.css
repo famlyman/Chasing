@@ -1491,18 +1491,31 @@ input[type='date'] {
 
 .target-combobox__input {
   width: 100%;
-  padding: 7px 42px 7px 10px;
+  padding: 7px 48px 7px 10px;
   min-height: 36px;
   font-size: 12.5px;
 }
 
-.target-combobox__icon {
+.target-combobox__toggle {
   position: absolute;
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   color: var(--muted);
-  pointer-events: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.target-combobox__toggle:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
 }
 
 .target-combobox__badge {
