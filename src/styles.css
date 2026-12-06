@@ -317,6 +317,49 @@ svg {
     0 6px 18px rgba(0, 0, 0, 0.6);
 }
 
+.place-marker {
+  border-radius: 50% !important;
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 13px !important;
+  border-width: 2px !important;
+}
+
+.place-marker .pin-marker__dot {
+  width: 22px !important;
+  height: 22px !important;
+  border-radius: 50% !important;
+  font-size: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.place-marker::after {
+  display: none !important;
+}
+
+.place-marker.is-selected {
+  transform: scale(1.2);
+}
+
+.place-marker.is-selected .pin-marker__dot {
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.28),
+    0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+.place-tip {
+  background: rgba(8, 12, 20, 0.92);
+  border-color: rgba(255, 180, 77, 0.3);
+  color: #ffe3b3;
+}
+
+.place-tip.is-selected {
+  border-color: rgba(255, 180, 77, 0.6);
+  color: #fff;
+}
+
 .origin-marker {
   width: 22px;
   height: 22px;
@@ -1837,6 +1880,33 @@ input[type='date'] {
     calc(100% - 7px) 55%,
     calc(100% - 3px) 55% !important;
   background-size: 4px 4px, 4px 4px !important;
+}
+
+.stop-row.is-editing {
+  background: rgba(255, 180, 77, 0.08);
+  border-color: rgba(255, 180, 77, 0.3);
+}
+
+.stop-note {
+  width: 100%;
+  border: 1px solid var(--line) !important;
+  background: #0a101c !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  font-size: 11px !important;
+  color: var(--text) !important;
+  resize: vertical;
+  min-height: 48px !important;
+  max-height: 100px !important;
+}
+
+.stop-note-view {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .stop-distance {

@@ -2,6 +2,7 @@ const TRIPS_KEY = 'sunpath:trips:v1'
 const PREFS_KEY = 'sunpath:prefs:v2'
 const LEGACY_PREFS_KEY = 'sunpath:prefs:v1'
 const LAST_KEY = 'sunpath:last-trip:v1'
+const PLACES_KEY = 'sunpath:places:v1'
 
 export const DEFAULT_PREFS = {
   units: 'imperial',
@@ -87,8 +88,45 @@ export function clearAll() {
     localStorage.removeItem(PREFS_KEY)
     localStorage.removeItem(LEGACY_PREFS_KEY)
     localStorage.removeItem(LAST_KEY)
+    localStorage.removeItem(PLACES_KEY)
     localStorage.removeItem('sunpath:sun-cache:v1')
   } catch {
     /* ignore */
   }
+}
+
+export function loadPlaces() {
+  const saved = readJSON(PLACES_KEY, [])
+  if (!Array.isArray(saved)) return []
+  return saved
+    .filter((p) => p && typeof p === 'object' && p.id && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    .slice(-500)
+}
+
+export function savePlaces(places) {
+  return writeJSON(PLACES_KEY, places.slice(-500))
+}
+
+export function addPlace(place) {
+  const places = loadPlaces()
+  const newPlace = { ...place, id: place.id || `place-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, createdAt: Date.now(), updatedAt: Date.now() }
+  places.push(newPlace)
+  savePlaces(places)
+  return newPlace
+}
+
+export function updatePlace(id, patch) {
+  const places = loadPlaces()
+  const index = places.findIndex((p) => p.id === id)
+  if (index === -1) return null
+  places[index] = { ...places[index], ...patch, updatedAt: Date.now() }
+  savePlaces(places)
+  return places[index]
+}
+
+export function removePlace(id) {
+  const places = loadPlaces()
+  const filtered = places.filter((p) => p.id !== id)
+  savePlaces(filtered)
+  return filtered
 }

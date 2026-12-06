@@ -65,6 +65,29 @@ function rayPoints(origin, azimuth, radius, spread = 0) {
   return pts
 }
 
+export const PLACE_KIND_META = {
+  viewpoint: { label: 'Viewpoint', color: '#ffb44d', icon: '◉' },
+  trailhead: { label: 'Trailhead', color: '#5fd6a4', icon: '⛰' },
+  parking: { label: 'Parking', color: '#9db4d6', icon: '🅿' },
+  water: { label: 'Water', color: '#62b6ff', icon: '≈' },
+  campsite: { label: 'Campsite', color: '#b48cff', icon: '⛺' },
+  food: { label: 'Food & drink', color: '#ff8fb1', icon: '☕' },
+  other: { label: 'Other', color: '#a8b3c9', icon: '•' }
+}
+
+function placeIcon(kind, selected) {
+  const meta = PLACE_KIND_META[kind] || PLACE_KIND_META.other
+  return L.divIcon({
+    className: 'pin-marker-wrap',
+    html: `<div class="pin-marker place-marker${selected ? ' is-selected' : ''}" style="--pin-color:${meta.color}">
+        <span class="pin-marker__dot">${meta.icon}</span>
+      </div>`,
+    iconSize: [26, 34],
+    iconAnchor: [13, 33],
+    tooltipAnchor: [0, -28]
+  })
+}
+
 export default function MapView({
   location,
   pins = [],
@@ -86,14 +109,19 @@ export default function MapView({
   onPinSelect,
   onPinMove,
   fitSignal = 0,
-  flyTo = null
+  flyTo = null,
+  savedPlaces = [],
+  selectedPlaceId,
+  onPlaceSelect,
+  onPlaceAdd,
+  addModeActive = false
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const layersRef = useRef({})
   const cbRef = useRef({})
 
-  cbRef.current = { onMapClick, onPinSelect, onPinMove, addMode, location }
+  cbRef.current = { onMapClick, onPinSelect, onPinMove, onPlaceAdd, onPlaceSelect, addMode, location, addModeActive }
 
   /* ---------- create map once ---------- */
   useEffect(() => {
@@ -128,8 +156,12 @@ export default function MapView({
     map.getPane('maneuver').style.zIndex = 610
     map.createPane('pins')
     map.getPane('pins').style.zIndex = 620
+    map.createPane('places')
+    map.getPane('places').style.zIndex = 615
     map.createPane('me')
     map.getPane('me').style.zIndex = 650
+    map.createPane('origin')
+    map.getPane('origin').style.zIndex = 650
 
     L.control.zoom({ position: 'bottomright' }).addTo(map)
     L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 90 }).addTo(map)
@@ -140,14 +172,36 @@ export default function MapView({
       track: L.layerGroup([], { pane: 'track' }).addTo(map),
       maneuver: L.layerGroup([], { pane: 'maneuver' }).addTo(map),
       pins: L.layerGroup([], { pane: 'pins' }).addTo(map),
+      places: L.layerGroup([], { pane: 'places' }).addTo(map),
       me: L.layerGroup([], { pane: 'me' }).addTo(map),
-      origin: L.layerGroup([], { pane: 'me' }).addTo(map)
+      origin: L.layerGroup([], { pane: 'origin' }).addTo(map)
     }
 
     map.setView([25, 0], 2)
 
     map.on('click', (e) => {
       cbRef.current.onMapClick?.({ lat: e.latlng.lat, lng: e.latlng.lng })
+    })
+
+    // Long-press / right-click to add a saved place
+    let pressTimer = null
+    const startPress = (e) => {
+      if (!cbRef.current.onPlaceAdd) return
+      pressTimer = setTimeout(() => {
+        cbRef.current.onPlaceAdd({ lat: e.latlng.lat, lng: e.latlng.lng })
+      }, 600)
+    }
+    const cancelPress = () => {
+      if (pressTimer) clearTimeout(pressTimer)
+    }
+    map.on('mousedown', startPress)
+    map.on('touchstart', startPress)
+    map.on('mouseup', cancelPress)
+    map.on('touchend', cancelPress)
+    map.on('contextmenu', (e) => {
+      e.originalEvent.preventDefault()
+      cancelPress()
+      cbRef.current.onPlaceAdd?.({ lat: e.latlng.lat, lng: e.latlng.lng })
     })
 
     const raf = requestAnimationFrame(() => map.invalidateSize())
@@ -297,6 +351,35 @@ export default function MapView({
         .addTo(layer)
     })
   }, [pins, selectedPinId])
+
+  /* ---------- saved places ---------- */
+  useEffect(() => {
+    const layer = layersRef.current.places
+    if (!layer) return
+    layer.clearLayers()
+    savedPlaces.forEach((place) => {
+      const marker = L.marker([place.lat, place.lng], {
+        icon: placeIcon(place.kind, place.id === selectedPlaceId),
+        draggable: true,
+        pane: 'places',
+        title: place.name || 'Saved place',
+        zIndexOffset: place.id === selectedPlaceId ? 200 : 0
+      })
+      marker.on('click', () => cbRef.current.onPlaceSelect?.(place.id))
+      marker.on('dragend', () => {
+        const ll = marker.getLatLng()
+        cbRef.current.onPlaceMove?.(place.id, { lat: ll.lat, lng: ll.lng })
+      })
+      marker
+        .bindTooltip(escapeHtml(place.name || 'Saved place'), {
+          permanent: true,
+          direction: 'right',
+          offset: [14, -12],
+          className: `map-tip place-tip${place.id === selectedPlaceId ? ' is-selected' : ''}`
+        })
+        .addTo(layer)
+    })
+  }, [savedPlaces, selectedPlaceId])
 
   /* ---------- sun / moon direction ---------- */
   useEffect(() => {

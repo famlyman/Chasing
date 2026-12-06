@@ -5,6 +5,7 @@ import LocationCard from './components/LocationCard'
 import PlanCard from './components/PlanCard'
 import StopsCard from './components/StopsCard'
 import TrackCard from './components/TrackCard'
+import PlacesCard from './components/PlacesCard'
 import ShareDialog from './components/ShareDialog'
 import TripsDialog from './components/TripsDialog'
 import ImportDialog from './components/ImportDialog'
@@ -33,7 +34,12 @@ import {
   loadTrips,
   saveLastTrip,
   savePrefs,
-  saveTrips
+  saveTrips,
+  loadPlaces,
+  savePlaces,
+  addPlace,
+  updatePlace,
+  removePlace
 } from './lib/storage'
 
 const uid = () =>
@@ -142,6 +148,7 @@ export default function App() {
   const [prefs, setPrefs] = useState(() => loadPrefs())
   const [trip, setTrip] = useState(() => createTrip())
   const [trips, setTrips] = useState(() => loadTrips())
+  const [places, setPlaces] = useState(() => loadPlaces())
   const [sun, setSun] = useState({ data: null, loading: false, error: '', cached: false })
   const [sunNonce, setSunNonce] = useState(0)
   const [locating, setLocating] = useState(false)
@@ -150,6 +157,7 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [addMode, setAddMode] = useState(true)
   const [selectedPinId, setSelectedPinId] = useState(null)
+  const [selectedPlaceId, setSelectedPlaceId] = useState(null)
   const [myPosition, setMyPosition] = useState(null)
   const [accuracy, setAccuracy] = useState(null)
   const [fitSignal, setFitSignal] = useState(0)
@@ -164,10 +172,14 @@ export default function App() {
 
   const tripRef = useRef(trip)
   tripRef.current = trip
+  const placesRef = useRef(places)
+  placesRef.current = places
   const addModeRef = useRef(addMode)
   addModeRef.current = addMode
   const selectedPinIdRef = useRef(selectedPinId)
   selectedPinIdRef.current = selectedPinId
+  const selectedPlaceIdRef = useRef(selectedPlaceId)
+  selectedPlaceIdRef.current = selectedPlaceId
   const toastTimer = useRef(null)
   const panelScrollRef = useRef(null)
   const navRef = useRef(nav)
@@ -801,6 +813,92 @@ export default function App() {
     setSelectedPinId(null)
   }
 
+  /* ---------- saved places ---------- */
+  const addPlaceAt = useCallback(
+    (point) => {
+      if (!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return
+      const place = { lat: point.lat, lng: point.lng, name: '', kind: 'viewpoint', note: '' }
+      const newPlace = addPlace(place)
+      setPlaces((prev) => [...prev, newPlace])
+      setSelectedPlaceId(newPlace.id)
+      setFlyTo({ lat: point.lat, lng: point.lng, zoom: 14, nonce: Date.now() })
+      showToast('Place saved — tap to edit or add to trip', 'success')
+    },
+    [showToast]
+  )
+
+  const updatePlace = (id, patch) => {
+    const updated = updatePlace(id, patch)
+    if (updated) {
+      setPlaces((prev) => prev.map((p) => (p.id === id ? updated : p)))
+    }
+  }
+
+  const removePlace = (id) => {
+    if (id === '__ALL__') {
+      // Clear all places
+      savePlaces([])
+      setPlaces([])
+      setSelectedPlaceId(null)
+      showToast('All saved places cleared')
+      return
+    }
+    removePlace(id)
+    setPlaces((prev) => prev.filter((p) => p.id !== id))
+    if (id === selectedPlaceId) {
+      setSelectedPlaceId(null)
+    }
+    showToast('Place removed')
+  }
+
+  const selectPlace = (id) => {
+    const place = placesRef.current.find((p) => p.id === id)
+    if (place) {
+      setSelectedPlaceId(id)
+      setFlyTo({ lat: place.lat, lng: place.lng, zoom: 14, nonce: Date.now() })
+    }
+  }
+
+  const addPlaceToTrip = (place) => {
+    if (!tripRef.current.location) {
+      setTrip((current) => ({
+        ...current,
+        location: { lat: place.lat, lng: place.lng, label: place.name || 'Saved place' }
+      }))
+      setFlyTo({ lat: place.lat, lng: place.lng, zoom: 13, nonce: Date.now() })
+      showToast('Start point set — now add a stop', 'info')
+      return
+    }
+    const pin = {
+      ...createPin(place.lat, place.lng),
+      name: place.name || '',
+      kind: place.kind || 'viewpoint',
+      note: place.note || ''
+    }
+    const current = tripRef.current
+    const keepTargetId =
+      current.pins.length > 0
+        ? (selectedPinIdRef.current || current.pins[current.pins.length - 1]?.id || null)
+        : null
+    setTrip((curr) => ({ ...curr, pins: [...curr.pins, pin] }))
+    if (keepTargetId) setSelectedPinId(keepTargetId)
+    else setSelectedPinId(pin.id)
+    setFlyTo({ lat: pin.lat, lng: pin.lng, zoom: 14, nonce: Date.now() })
+    showToast(keepTargetId ? 'Stop added from saved place' : 'Stop added from saved place — name it in Stops')
+    setTab('stops')
+  }
+
+  const addPlaceManually = () => {
+    if (!tripRef.current.location && !myPosition) {
+      showToast('Tap the map to set your start point first', 'info')
+      return
+    }
+    const point = myPosition || tripRef.current.location
+    if (point) {
+      addPlaceAt(point)
+    }
+  }
+
   const clearTrack = () => {
     setTrip((current) => ({ ...current, track: [] }))
     setMyPosition(null)
@@ -968,6 +1066,11 @@ export default function App() {
             onPinMove={movePinOnMap}
             fitSignal={fitSignal}
             flyTo={flyTo}
+            savedPlaces={places}
+            selectedPlaceId={selectedPlaceId}
+            onPlaceSelect={selectPlace}
+            onPlaceAdd={addPlaceAt}
+            addModeActive={addMode}
           />
 
           {!trip.location && (
@@ -1085,6 +1188,7 @@ export default function App() {
               { id: 'sun', label: 'Sun', icon: 'sun' },
               { id: 'plan', label: 'Plan', icon: 'clock' },
               { id: 'stops', label: 'Stops', icon: 'pin', badge: trip.pins.length },
+              { id: 'places', label: 'Places', icon: 'bookmark', badge: places.length },
               { id: 'track', label: 'Track', icon: 'route' }
             ].map((t) => (
               <button
@@ -1172,6 +1276,21 @@ export default function App() {
                 onAddStop={startAddMode}
                 onAddStopAt={addStopAt}
                 onFit={() => setFitSignal(Date.now())}
+              />
+            </div>
+
+            <div className={`tabpanel${tab === 'places' ? ' is-active' : ''}`}>
+              <PlacesCard
+                places={places}
+                location={trip.location}
+                selectedPlaceId={selectedPlaceId}
+                onSelectPlace={selectPlace}
+                onUpdatePlace={updatePlace}
+                onRemovePlace={removePlace}
+                onAddToTrip={addPlaceToTrip}
+                onFit={() => setFitSignal(Date.now())}
+                onAddPlace={addPlaceManually}
+                units={prefs.units}
               />
             </div>
 
