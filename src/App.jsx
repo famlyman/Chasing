@@ -619,12 +619,12 @@ export default function App() {
       savePrefs(prefs)
       if (snapshot.location) {
         setTrips((prev) => {
-          if (!prev.some((t) => t.id === snapshot.id)) return prev
-          const next = prev
-            .map((t) => (t.id === snapshot.id ? snapshot : t))
-            .slice(-60)
-          saveTrips(next)
-          return next
+          const exists = prev.some((t) => t.id === snapshot.id)
+          const next = exists
+            ? prev.map((t) => (t.id === snapshot.id ? snapshot : t))
+            : [...prev, snapshot]
+          saveTrips(next.slice(-60))
+          return next.slice(-60)
         })
       }
     }, 900)
