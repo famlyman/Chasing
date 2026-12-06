@@ -3,9 +3,8 @@ import MapView from './components/MapView'
 import SunCard from './components/SunCard'
 import LocationCard from './components/LocationCard'
 import PlanCard from './components/PlanCard'
-import StopsCard from './components/StopsCard'
+import WaypointsCard from './components/WaypointsCard'
 import TrackCard from './components/TrackCard'
-import PlacesCard from './components/PlacesCard'
 import ShareDialog from './components/ShareDialog'
 import TripsDialog from './components/TripsDialog'
 import ImportDialog from './components/ImportDialog'
@@ -1187,8 +1186,7 @@ export default function App() {
             {[
               { id: 'sun', label: 'Sun', icon: 'sun' },
               { id: 'plan', label: 'Plan', icon: 'clock' },
-              { id: 'stops', label: 'Stops', icon: 'pin', badge: trip.pins.length },
-              { id: 'places', label: 'Places', icon: 'bookmark', badge: places.length },
+              { id: 'waypoints', label: 'Waypoints', icon: 'pin', badge: trip.pins.length + places.length },
               { id: 'track', label: 'Track', icon: 'route' }
             ].map((t) => (
               <button
@@ -1257,8 +1255,9 @@ export default function App() {
               />
             </div>
 
-            <div className={`tabpanel${tab === 'stops' ? ' is-active' : ''}`}>
-              <StopsCard
+            <div className={`tabpanel${tab === 'waypoints' ? ' is-active' : ''}`}>
+              <WaypointsCard
+                /* Trip stops */
                 pins={trip.pins}
                 location={trip.location}
                 selectedPinId={selectedPinId}
@@ -1276,21 +1275,14 @@ export default function App() {
                 onAddStop={startAddMode}
                 onAddStopAt={addStopAt}
                 onFit={() => setFitSignal(Date.now())}
-              />
-            </div>
-
-            <div className={`tabpanel${tab === 'places' ? ' is-active' : ''}`}>
-              <PlacesCard
+                /* Saved places */
                 places={places}
-                location={trip.location}
                 selectedPlaceId={selectedPlaceId}
                 onSelectPlace={selectPlace}
                 onUpdatePlace={updatePlace}
                 onRemovePlace={removePlace}
                 onAddToTrip={addPlaceToTrip}
-                onFit={() => setFitSignal(Date.now())}
                 onAddPlace={addPlaceManually}
-                units={prefs.units}
               />
             </div>
 

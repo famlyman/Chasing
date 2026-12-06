@@ -723,8 +723,18 @@ export default function MapView({
     if (!flyTo?.nonce) return
     const map = mapRef.current
     if (!map) return
+    map.invalidateSize()
     map.flyTo([flyTo.lat, flyTo.lng], flyTo.zoom || 14, { duration: 0.9 })
   }, [flyTo?.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ensure map sizes correctly when location becomes available
+  useEffect(() => {
+    if (!location) return
+    const map = mapRef.current
+    if (!map) return
+    const timer = setTimeout(() => map.invalidateSize(), 100)
+    return () => clearTimeout(timer)
+  }, [location])
 
   /* ---------- follow the live position while travelling ---------- */
   useEffect(() => {

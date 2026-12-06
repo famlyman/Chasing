@@ -1952,6 +1952,116 @@ input[type='date'] {
   color: var(--muted);
 }
 
+/* ---------- waypoints card (stops + places combined) ---------- */
+
+.waypoints-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waypoints-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.waypoints-header h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.waypoints-header h2 svg {
+  color: var(--accent);
+}
+
+.waypoints-section {
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+
+.waypoints-section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.waypoints-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.waypoints-section__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.waypoints-section__chevron {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+  flex: none;
+}
+
+.waypoints-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waypoints-divider {
+  margin: 8px 0;
+  border-top: 1px dashed var(--line);
+}
+
+.waypoints-divider--major {
+  margin: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.stop-row.is-editing {
+  background: rgba(255, 180, 77, 0.08);
+  border-color: rgba(255, 180, 77, 0.3);
+}
+
+.stop-note {
+  width: 100%;
+  border: 1px solid var(--line) !important;
+  background: #0a101c !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  font-size: 11px !important;
+  color: var(--text) !important;
+  resize: vertical;
+  min-height: 48px !important;
+  max-height: 100px !important;
+}
+
+.stop-note-view {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* ---------- directions & navigation ---------- */
 
 .chip-btn.is-on {
