@@ -229,7 +229,10 @@ export default function PlanCard({
             <label className="target-row__label" htmlFor="target-stop">
               <Icon name="pin" size={14} /> Viewing stop
             </label>
-            <div className="target-combobox" role="combobox" aria-expanded={showPicker}>
+            <div className="target-combobox" role="combobox" aria-expanded={showPicker} onClick={(e) => {
+              // Only toggle if clicking the wrapper, not the input/badge/icon
+              if (e.target === e.currentTarget) setShowPicker(!showPicker)
+            }}>
               <input
                 id="target-stop"
                 type="text"
@@ -239,6 +242,7 @@ export default function PlanCard({
                 onChange={handleSearch}
                 onKeyDown={handleSearchKeyDown}
                 onFocus={() => setShowPicker(true)}
+                onClick={() => setShowPicker(true)}
                 onBlur={(e) => {
                   // Delay to allow click on results
                   setTimeout(() => setShowPicker(false), 150)
@@ -248,7 +252,7 @@ export default function PlanCard({
                 spellCheck="false"
               />
               {tapMapMode && (
-                <span className="target-combobox__badge" onClick={() => setTapMapMode(false)}>
+                <span className="target-combobox__badge" onClick={(e) => { e.stopPropagation(); setTapMapMode(false); }}>
                   <Icon name="x" size={12} /> Tap map to pick
                 </span>
               )}
