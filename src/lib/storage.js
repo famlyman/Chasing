@@ -13,7 +13,8 @@ export const DEFAULT_PREFS = {
   routing: true,
   speak: true,
   showMoon: true,
-  showRealtime: false
+  showRealtime: false,
+  arriveBy: null
 }
 
 export const MODES = {
@@ -23,6 +24,7 @@ export const MODES = {
   drive: { label: 'Drive', speedMph: 25, routeFactor: 1.35 }
 }
 
+// Keep synchronous localStorage API for backward compatibility
 function readJSON(key, fallback) {
   try {
     const raw = localStorage.getItem(key)
@@ -129,4 +131,82 @@ export function removePlace(id) {
   const filtered = places.filter((p) => p.id !== id)
   savePlaces(filtered)
   return filtered
+}
+
+/**
+ * Async storage functions using the new StorageManager (IndexedDB for trips/places)
+ * These can be used for new features like export/import
+ */
+import { storageManager } from './storageManager.js'
+
+// Initialize storage manager on first import
+let _storageInitPromise = storageManager.init()
+
+export async function loadTripsAsync() {
+  await _storageInitPromise
+  return storageManager.getItem('trips:v1') || []
+}
+
+export async function saveTripsAsync(trips) {
+  await _storageInitPromise
+  return storageManager.setItem('trips:v1', trips.slice(-60))
+}
+
+export async function loadPlacesAsync() {
+  await _storageInitPromise
+  return storageManager.getItem('places:v1') || []
+}
+
+export async function savePlacesAsync(places) {
+  await _storageInitPromise
+  return storageManager.setItem('places:v1', places.slice(-500))
+}
+
+export async function addPlaceAsync(place) {
+  const places = await loadPlacesAsync()
+  const newPlace = { ...place, id: place.id || `place-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, createdAt: Date.now(), updatedAt: Date.now() }
+  places.push(newPlace)
+  await savePlacesAsync(places)
+  return newPlace
+}
+
+export async function updatePlaceAsync(id, patch) {
+  const places = await loadPlacesAsync()
+  const index = places.findIndex((p) => p.id === id)
+  if (index === -1) return null
+  places[index] = { ...places[index], ...patch, updatedAt: Date.now() }
+  await savePlacesAsync(places)
+  return places[index]
+}
+
+export async function removePlaceAsync(id) {
+  const places = await loadPlacesAsync()
+  const filtered = places.filter((p) => p.id !== id)
+  await savePlacesAsync(filtered)
+  return filtered
+}
+
+export async function exportAllData() {
+  await _storageInitPromise
+  return storageManager.exportAll()
+}
+
+export async function importAllData(data) {
+  await _storageInitPromise
+  return storageManager.importAll(data)
+}
+
+export async function exportToFile() {
+  await _storageInitPromise
+  return storageManager.exportToFile()
+}
+
+export async function importFromFile() {
+  await _storageInitPromise
+  return storageManager.importFromFile()
+}
+
+export async function clearAllAsync() {
+  await _storageInitPromise
+  return storageManager.clear()
 }

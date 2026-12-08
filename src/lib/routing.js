@@ -17,6 +17,84 @@ const VALHALLA_COSTING = {
   bike: 'bicycle',
   drive: 'auto'
 }
+
+/**
+ * Nearest-neighbor heuristic for route optimization.
+ * Starts from the first point (start location) and repeatedly visits
+ * the nearest unvisited stop.
+ */
+export function optimizeOrderNearestNeighbor(points) {
+  if (points.length <= 2) return points
+  const result = [points[0]]
+  const unvisited = points.slice(1)
+  while (unvisited.length > 0) {
+    const last = result[result.length - 1]
+    let bestIdx = 0
+    let bestDist = Infinity
+    for (let i = 0; i < unvisited.length; i += 1) {
+      const d = haversine(last, unvisited[i])
+      if (d < bestDist) {
+        bestDist = d
+        bestIdx = i
+      }
+    }
+    result.push(unvisited[bestIdx])
+    unvisited.splice(bestIdx, 1)
+  }
+  return result
+}
+
+/**
+ * 2-opt heuristic for route optimization.
+ * Iteratively reverses segments that reduce total distance.
+ * Keeps the first point (start location) fixed.
+ */
+export function optimizeOrder2Opt(points, maxIterations = 1000) {
+  if (points.length <= 3) return points
+  let best = [...points]
+  let bestDist = totalDistance(best)
+  let improved = true
+  let iterations = 0
+  while (improved && iterations < maxIterations) {
+    improved = false
+    for (let i = 1; i < best.length - 2; i += 1) {
+      for (let j = i + 1; j < best.length - 1; j += 1) {
+        const candidate = [...best]
+        // Reverse segment from i to j
+        const segment = candidate.splice(i, j - i + 1)
+        candidate.splice(i, 0, ...segment.reverse())
+        const dist = totalDistance(candidate)
+        if (dist < bestDist) {
+          best = candidate
+          bestDist = dist
+          improved = true
+        }
+      }
+    }
+    iterations += 1
+  }
+  return best
+}
+
+function totalDistance(points) {
+  let sum = 0
+  for (let i = 1; i < points.length; i += 1) {
+    sum += haversine(points[i - 1], points[i])
+  }
+  return sum
+}
+
+/**
+ * Optimize stop order using nearest-neighbor followed by 2-opt refinement.
+ * Keeps the first point (start location) fixed.
+ */
+export function optimizeStops(points) {
+  if (points.length < 3) return points
+  // First apply nearest-neighbor from the start point
+  const nn = optimizeOrderNearestNeighbor(points)
+  // Then refine with 2-opt
+  return optimizeOrder2Opt(nn)
+}
 export function calculateTripStats(distanceM, durationS) {
   const driveTimeMin = durationS / 60
   const avgSpeedKmh = distanceM > 0 ? distanceM / 1000 / (durationS / 3600) : 0
@@ -24,6 +102,78 @@ export function calculateTripStats(distanceM, durationS) {
     driveTimeMin,
     avgSpeedKmh,
   }
+}
+
+/**
+ * Optimize pin order using nearest-neighbor + 2-opt heuristic.
+ * Keeps the first pin (start point) fixed, reorders the rest.
+ * Returns a new array with optimized order.
+ */
+export function optimizePinOrder({ start, pins }) {
+  if (!start || !pins?.length) return pins || []
+  if (pins.length <= 2) return [...pins]
+
+  // Build distance matrix for all points (start + pins)
+  const allPoints = [start, ...pins]
+  const n = allPoints.length
+  const dist = Array.from({ length: n }, () => new Array(n).fill(0))
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const d = haversine(allPoints[i], allPoints[j])
+      dist[i][j] = dist[j][i] = d
+    }
+  }
+
+  // Nearest-neighbor from start (index 0)
+  const visited = new Array(n).fill(false)
+  visited[0] = true
+  const order = [0]
+  let current = 0
+  for (let step = 1; step < n; step++) {
+    let best = -1
+    let bestDist = Infinity
+    for (let j = 1; j < n; j++) {
+      if (!visited[j] && dist[current][j] < bestDist) {
+        bestDist = dist[current][j]
+        best = j
+      }
+    }
+    if (best === -1) break
+    visited[best] = true
+    order.push(best)
+    current = best
+  }
+
+  // 2-opt improvement (skip index 0 which is start)
+  let improved = true
+  while (improved) {
+    improved = false
+    for (let i = 1; i < n - 2; i++) {
+      for (let k = i + 1; k < n - 1; k++) {
+        const a = order[i]
+        const b = order[i + 1]
+        const c = order[k]
+        const d = order[k + 1]
+        const before = dist[a][b] + dist[c][d]
+        const after = dist[a][c] + dist[b][d]
+        if (after < before - 1e-9) {
+          // Reverse segment between i+1 and k
+          let left = i + 1
+          let right = k
+          while (left < right) {
+            ;[order[left], order[right]] = [order[right], order[left]]
+            left++
+            right--
+          }
+          improved = true
+        }
+      }
+      if (improved) break
+    }
+  }
+
+  // Return pins in optimized order (excluding start at index 0)
+  return order.slice(1).map((idx) => pins[idx - 1])
 }
 
 
@@ -130,7 +280,11 @@ export function maneuverIcon(step) {
 }
 
 function normalizeRoute(raw, mode, provider = 'OSRM · FOSSGIS') {
-  const coordinates = (raw?.geometry?.coordinates || []).map(([lng, lat]) => ({ lat, lng }))
+  const rawCoords = raw?.geometry?.coordinates || []
+  const coordinates = rawCoords.map((c) => ({ lat: c[1], lng: c[0] }))
+  const elevation = rawCoords.length && rawCoords[0].length >= 3
+    ? rawCoords.map((c) => c[2])
+    : null
 
   const cumulative = [0]
   for (let i = 1; i < coordinates.length; i += 1) {
@@ -179,6 +333,7 @@ function normalizeRoute(raw, mode, provider = 'OSRM · FOSSGIS') {
     provider,
     coordinates,
     cumulative,
+    elevation,
     distance: Number(raw?.distance) || cumulative[cumulative.length - 1] || 0,
     duration: Number(raw?.duration) || 0,
     summary,
@@ -226,7 +381,7 @@ async function fetchOsrmRoute({ clean, mode, signal }) {
   return normalizeRoute(data.routes[0], mode, 'OSRM · FOSSGIS')
 }
 
-async function fetchValhallaRoute({ clean, mode, signal }) {
+async function fetchValhallaRoute({ clean, mode, signal, dateTime }) {
   const costing = VALHALLA_COSTING[mode] || VALHALLA_COSTING.walk
   const body = {
     locations: clean.map((p) => ({ lat: p.lat, lon: p.lng })),
@@ -234,7 +389,11 @@ async function fetchValhallaRoute({ clean, mode, signal }) {
     units: 'kilometers',
     format: 'osrm',
     shape_format: 'geojson',
+    elevation: true,
     directions_options: { units: 'kilometers' }
+  }
+  if (dateTime) {
+    body.date_time = { type: 1, value: dateTime }
   }
 
   let response
@@ -262,14 +421,14 @@ async function fetchValhallaRoute({ clean, mode, signal }) {
 }
 
 /** Fetch a routed line + turn-by-turn steps through the given points, in order. */
-export async function fetchRoute({ points, mode = 'walk', signal }) {
+export async function fetchRoute({ points, mode = 'walk', signal, dateTime }) {
   const clean = (points || []).filter(
     (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)
   )
   if (clean.length < 2) return null
 
   try {
-    return await fetchValhallaRoute({ clean, mode, signal })
+    return await fetchValhallaRoute({ clean, mode, signal, dateTime })
   } catch (err) {
     if (err?.name === 'AbortError') throw err
     try {
@@ -312,15 +471,25 @@ export function sliceRoute(route, endDistance) {
   if (end >= total - 0.5) return route
 
   const coords = route.coordinates
+  const elevation = route.elevation
   const cumulative = route.cumulative
   const kept = []
+  const keptElevation = []
   for (let i = 0; i < coords.length; i += 1) {
-    if (cumulative[i] <= end) kept.push(coords[i])
-    else break
+    if (cumulative[i] <= end) {
+      kept.push(coords[i])
+      if (elevation) keptElevation.push(elevation[i])
+    } else break
   }
   const endPoint = pointAtDistance(route, end)
   if (endPoint && (!kept.length || haversine(kept[kept.length - 1], endPoint) > 0.5)) {
     kept.push(endPoint)
+    if (elevation && keptElevation.length) {
+      // Interpolate elevation at the cut point
+      const i = kept.length - 2
+      const t = (end - cumulative[i]) / (cumulative[i + 1] - cumulative[i])
+      keptElevation.push(elevation[i] + (elevation[i + 1] - elevation[i]) * t)
+    }
   }
   if (!kept.length) return null
 
@@ -363,6 +532,7 @@ export function sliceRoute(route, endDistance) {
   return {
     ...route,
     coordinates: kept,
+    elevation: keptElevation.length ? keptElevation : null,
     cumulative: clippedCumulative,
     distance,
     duration: route.duration * ratio,

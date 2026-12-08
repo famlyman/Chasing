@@ -3,6 +3,7 @@ import Modal from './Modal'
 import Icon from './Icons'
 import { EVENTS } from '../lib/sun'
 import { formatDateLong } from '../lib/geo'
+import { exportToFile, importFromFile } from '../lib/storage'
 
 function defaultName(trip) {
   const firstStop = trip.pins?.[0]?.name
@@ -23,7 +24,32 @@ export default function TripsDialog({
 }) {
   const [name, setName] = useState('')
   const [confirmErase, setConfirmErase] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
   const inputRef = useRef(null)
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      await exportToFile()
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleImport = async () => {
+    setImporting(true)
+    try {
+      const data = await importFromFile()
+      if (data) {
+        // The import will be handled by the parent via storage change detection
+        // For now, just show success
+        console.log('Import successful, data:', data)
+      }
+    } finally {
+      setImporting(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -107,6 +133,15 @@ export default function TripsDialog({
         </button>
         <button className="link-btn muted" onClick={onClose}>
           Close
+        </button>
+      </div>
+
+      <div className="row row--gap" style={{ marginTop: 8 }}>
+        <button className="btn btn--small btn--soft" onClick={handleExport}>
+          <Icon name="download" size={14} /> Export data
+        </button>
+        <button className="btn btn--small btn--soft" onClick={handleImport}>
+          <Icon name="upload" size={14} /> Import data
         </button>
       </div>
 

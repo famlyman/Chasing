@@ -18,6 +18,7 @@ import { distanceToPin } from '../lib/routing'
 import Icon from './Icons'
 import CompassRose from './CompassRose'
 import NavigationCard, { maneuverIconName } from './NavigationCard'
+import ElevationSparkline from './ElevationSparkline'
 
 function useNow(interval = 30000) {
   const [now, setNow] = useState(() => Date.now())
@@ -481,6 +482,16 @@ export default function PlanCard({
                   {route.data.summary && (
                     <p className="hint route-summary">Route: {route.data.summary}</p>
                   )}
+                  {route.data.elevation && route.data.elevation.length >= 2 && route.data.cumulative && (
+                    <div className="elevation-block">
+                      <ElevationSparkline
+                        elevation={route.data.elevation}
+                        cumulative={route.data.cumulative}
+                        width={320}
+                        height={60}
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="hint">
@@ -495,7 +506,23 @@ export default function PlanCard({
                 off to keep everything on this device.
               </p>
 
-              {prefs.routing !== false && route?.data && route.data.mode === prefs.mode && (
+              {/* Time-aware routing: departure time */}
+          {prefs.routing !== false && (
+            <div className="time-aware-row">
+              <label className="time-aware-label">
+                <Icon name="clock" size={14} /> Depart at
+              </label>
+              <input
+                type="datetime-local"
+                className="time-aware-input"
+                value={prefs.arriveBy ? prefs.arriveBy.slice(0, 16) : ''}
+                onChange={(e) => onPrefsChange({ arriveBy: e.target.value || null })}
+                title="Set departure time for time-aware routing (uses real-time traffic if available)"
+              />
+            </div>
+          )}
+
+          {prefs.routing !== false && route?.data && route.data.mode === prefs.mode && (
                 <details className="directions">
                   <summary>
                     {route.data.steps.length} turn-by-turn{' '}

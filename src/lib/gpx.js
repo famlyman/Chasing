@@ -1,3 +1,5 @@
+import { getEvent, otherEvent } from './sun'
+
 function escapeXml(value = '') {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -12,7 +14,29 @@ function isoOrNow(ms) {
   return d.toISOString()
 }
 
-export function buildGpx({ name = 'Sunpath trip', track = [], pins = [] }) {
+function buildExtensions({ sunData, event, leaveBy, location }) {
+  if (!sunData) return ''
+  const info = getEvent(sunData, event)
+  const other = getEvent(sunData, event === 'sunrise' ? 'sunset' : 'sunrise')
+  const parts = []
+  parts.push(`    <extensions>`)
+  parts.push(`      <sunpath:event>${escapeXml(event)}</sunpath:event>`)
+  if (info.time) parts.push(`      <sunpath:${event}Time>${escapeXml(info.time)}</sunpath:${event}Time>`)
+  if (info.azimuth != null) parts.push(`      <sunpath:${event}Azimuth>${escapeXml(String(Math.round(info.azimuth)))}</sunpath:${event}Azimuth>`)
+  if (other.time) parts.push(`      <sunpath:${otherEvent(event)}Time>${escapeXml(other.time)}</sunpath:${otherEvent(event)}Time>`)
+  if (other.azimuth != null) parts.push(`      <sunpath:${otherEvent(event)}Azimuth>${escapeXml(String(Math.round(other.azimuth)))}</sunpath:${otherEvent(event)}Azimuth>`)
+  if (leaveBy) parts.push(`      <sunpath:leaveBy>${escapeXml(leaveBy)}</sunpath:leaveBy>`)
+  if (location) {
+    parts.push(`      <sunpath:startLat>${escapeXml(location.lat.toFixed(6))}</sunpath:startLat>`)
+    parts.push(`      <sunpath:startLon>${escapeXml(location.lng.toFixed(6))}</sunpath:startLon>`)
+  }
+  parts.push(`      <sunpath:date>${escapeXml(sunData.date)}</sunpath:date>`)
+  parts.push(`      <sunpath:tzid>${escapeXml(sunData.tzid || '')}</sunpath:tzid>`)
+  parts.push(`    </extensions>`)
+  return parts.join('\n')
+}
+
+export function buildGpx({ name = 'Sunpath trip', track = [], pins = [], sunData = null, event = 'sunrise', leaveBy = null, location = null }) {
   const waypoints = pins
     .map(
       (pin, i) => `  <wpt lat="${pin.lat.toFixed(6)}" lon="${pin.lng.toFixed(6)}">
@@ -30,11 +54,14 @@ export function buildGpx({ name = 'Sunpath trip', track = [], pins = [] }) {
     )
     .join('\n')
 
+  const extensions = buildExtensions({ sunData, event, leaveBy, location })
+
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Sunpath" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Sunpath" xmlns="http://www.topografix.com/GPX/1/1" xmlns:sunpath="https://sunpath.app/gpx/1/0">
   <metadata>
     <name>${escapeXml(name)}</name>
     <time>${new Date().toISOString()}</time>
+${extensions}
   </metadata>
 ${waypoints}
 ${points ? `  <trk>\n    <name>${escapeXml(name)}</name>\n    <trkseg>\n${points}\n    </trkseg>\n  </trk>` : ''}
@@ -46,7 +73,11 @@ export function downloadGpx(trip) {
   const gpx = buildGpx({
     name: trip.name || 'Sunpath trip',
     track: trip.track || [],
-    pins: trip.pins || []
+    pins: trip.pins || [],
+    sunData: trip.sunData || null,
+    event: trip.event || 'sunrise',
+    leaveBy: trip.leaveBy || null,
+    location: trip.location || null
   })
   const blob = new Blob([gpx], { type: 'application/gpx+xml' })
   const url = URL.createObjectURL(blob)

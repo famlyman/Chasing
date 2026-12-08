@@ -122,18 +122,23 @@ export function formatClock(iso, timeZone, withZone = false) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
   try {
-    return new Intl.DateTimeFormat(undefined, {
+    const formatted = new Intl.DateTimeFormat(undefined, {
       hour: 'numeric',
       minute: '2-digit',
+      hour12: withZone,
       timeZone: timeZone || undefined,
       ...(withZone ? { timeZoneName: 'short' } : {})
     }).format(d)
+    // Remove leading zero for 24-hour format (when withZone=false)
+    return withZone ? formatted : formatted.replace(/^0/, '')
   } catch {
-    return new Intl.DateTimeFormat(undefined, {
+    const formatted = new Intl.DateTimeFormat(undefined, {
       hour: 'numeric',
       minute: '2-digit',
+      hour12: withZone,
       timeZoneName: withZone ? 'short' : undefined
     }).format(d)
+    return withZone ? formatted : formatted.replace(/^0/, '')
   }
 }
 

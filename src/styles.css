@@ -2245,6 +2245,16 @@ input[type='date'] {
   box-sizing: border-box;
 }
 
+.elevation-block {
+  margin: 4px 0;
+}
+
+.elevation-sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .route-block__head {
   display: flex;
   align-items: center;
@@ -2270,6 +2280,95 @@ input[type='date'] {
   line-height: 1.5;
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* Elevation sparkline */
+.elevation-sparkline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--line);
+}
+
+.elevation-sparkline canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.elevation-sparkline__stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 10px;
+}
+
+/* Time-aware routing */
+.time-aware-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+
+.time-aware-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.time-aware-input {
+  flex: 1;
+  min-width: 140px;
+  padding: 6px 10px;
+  font-size: 10.5px;
+  font-family: inherit;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+.time-aware-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(255, 154, 69, 0.2);
+}
+
+.elevation-sparkline__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: center;
+}
+
+.elevation-sparkline__label {
+  color: var(--muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.elevation-sparkline__value {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.elevation-block {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
 }
 
 .route-block .notice {

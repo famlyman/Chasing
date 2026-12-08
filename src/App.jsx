@@ -12,21 +12,27 @@ import MediaCard from './components/MediaCard'
 import Toast from './components/Toast'
 import Icon from './components/Icons'
 import { maneuverIconName } from './components/NavigationCard'
-import { getMoonEvents, getSunTimes } from './lib/sun'
-import { formatDistance, formatDuration, haversine, todayISO } from './lib/geo'
+import { getMoonEvents, getSunTimes, getEvent, otherEvent } from './lib/sun'
+import { formatDistance, formatDuration, haversine, todayISO, localDateISO, bearing, angleDiff } from './lib/geo'
 import { readShareHash, clearShareHash } from './lib/share'
 import { downloadGpx } from './lib/gpx'
 import { useTracker } from './lib/useTracker'
 import { useNavigation } from './lib/useNavigation'
+import { useHaptics } from './lib/useHaptics'
+import { useKeyboardShortcuts } from './lib/useKeyboardShortcuts'
 import {
   fetchRoute,
   navigationState,
   projectOnRoute,
   routeToPin,
-  spokenDistance
+  spokenDistance,
+  distanceToPin,
+  calculateTripStats,
+  optimizePinOrder
 } from './lib/routing'
 import {
   DEFAULT_PREFS,
+  MODES,
   clearAll,
   loadLastTrip,
   loadPrefs,
@@ -190,15 +196,89 @@ export default function App() {
   const lastSpokenStep = useRef(-1)
   const lastCloseStep = useRef(-1)
 
+  /* ---------- haptics ---------- */
+  const { light, medium, heavy, selection, success, warning, error: hapticError } = useHaptics()
+
+  /* ---------- keyboard shortcuts ---------- */
+  const shortcuts = {
+    newTrip: { key: 'n', ctrl: true, action: () => setDialog('trips') },
+    saveTrip: { key: 's', ctrl: true, action: () => { if (trip.location) onSaveTrip() } },
+    toggleDirections: { key: 'd', ctrl: true, action: () => onPrefsChange({ routing: prefs.routing === false }) },
+    toggleSpeak: { key: 't', ctrl: true, action: () => onToggleSpeak() },
+    toggleTheme: { key: 'k', ctrl: true, action: () => onPrefsChange({ darkTiles: !prefs.darkTiles }) },
+    toggleUnits: { key: 'u', ctrl: true, action: () => onPrefsChange({ units: prefs.units === 'metric' ? 'imperial' : 'metric' }) },
+    startNavigation: { key: 'enter', ctrl: true, action: () => { if (navRef.current?.active) onStopNavigation(); else onStartNavigation() } },
+    clearTrip: { key: 'delete', ctrl: true, action: () => { if (trip.pins.length) clearPins() } },
+    fitMap: { key: 'f', action: () => setFitSignal(Date.now()) },
+    addStop: { key: 'a', action: () => startAddMode() },
+    switchTab: { key: 'tab', ctrl: true, action: (e) => { e.preventDefault(); const tabs = ['sun', 'plan', 'waypoints', 'track']; const i = tabs.indexOf(tab); setTab(tabs[(i + 1) % tabs.length]) } }
+  }
+  useKeyboardShortcuts(shortcuts)
+
+  // Helper for save trip shortcut
+  const onSaveTrip = () => {
+    if (trip.location && trip.pins.length) {
+      setDialog('save')
+    }
+  }
+
+  /* ---------- computed leave-by time for GPX export ---------- */
+  const leaveMs = useMemo(() => {
+    if (!trip.location || !sun.data || !trip.pins.length) return null
+    const pin = trip.pins.find((p) => p.id === selectedPinId) || trip.pins[trip.pins.length - 1]
+    if (!pin) return null
+
+    const info = getEvent(sun.data, trip.event)
+    if (!info.time) return null
+
+    const eventMs = new Date(info.time).getTime()
+    const targetIndex = trip.pins.findIndex((p) => p.id === pin.id)
+
+    const routeData = routeRef.current?.data
+    const routed = routeData && routeData.mode === prefs.mode && targetIndex >= 0
+      ? distanceToPin(routeData, targetIndex)
+      : null
+
+    let travelMin = null
+    if (routed) {
+      travelMin = routed.duration / 60
+    } else {
+      const straight = haversine(trip.location, pin)
+      const mode = MODES[prefs.mode] || MODES.walk
+      if (straight != null && mode.speedMph > 0) {
+        travelMin = ((straight * mode.routeFactor) / 1609.344 / mode.speedMph) * 60
+      }
+    }
+
+    if (travelMin == null) return null
+    return eventMs - (travelMin + Number(prefs.bufferMin || 0)) * 60000
+  }, [
+    trip.location,
+    sun.data,
+    trip.event,
+    trip.pins,
+    selectedPinId,
+    prefs.mode,
+    prefs.bufferMin,
+    routeRef.current?.data?.duration,
+    routeRef.current?.data?.mode,
+    routeRef.current?.key
+  ])
+
   useEffect(() => {
     panelScrollRef.current?.scrollTo({ top: 0 })
   }, [tab])
 
   const showToast = useCallback((message, tone = 'success') => {
     setToast({ message, tone, id: Date.now() })
+    // Haptic feedback for toasts
+    if (tone === 'error') hapticError()
+    else if (tone === 'warning') warning()
+    else if (tone === 'success') success()
+    else light()
     clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(null), 4000)
-  }, [])
+  }, [success, warning, hapticError, light])
 
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
@@ -563,7 +643,7 @@ export default function App() {
   const routeKey = trip.location
     ? `${trip.location.lat.toFixed(5)},${trip.location.lng.toFixed(5)}|${trip.pins
         .map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
-        .join('|')}|${prefs.mode}`
+        .join('|')}|${prefs.mode}|${leaveMs || ''}`
     : ''
 
   useEffect(() => {
@@ -583,7 +663,8 @@ export default function App() {
       fetchRoute({
         points: [trip.location, ...trip.pins],
         mode: prefs.mode,
-        signal: controller.signal
+        signal: controller.signal,
+        dateTime: prefs.arriveBy ? new Date(prefs.arriveBy).toISOString() : (leaveMs ? new Date(leaveMs).toISOString() : undefined)
       })
         .then((data) => {
           if (controller.signal.aborted) return
@@ -758,8 +839,9 @@ export default function App() {
       else setSelectedPinId(pin.id)
       setFlyTo({ lat: pin.lat, lng: pin.lng, zoom: 14, nonce: Date.now() })
       showToast(keepTargetId ? 'Stop added — use target icon to plan around it' : 'Stop added from search')
+      medium()
     },
-    [showToast]
+    [showToast, medium]
   )
 
   const toggleAddMode = () => {
@@ -786,6 +868,7 @@ export default function App() {
       }
       return { ...current, pins }
     })
+    medium()
   }
 
   const movePin = (id, dir) => {
@@ -812,6 +895,18 @@ export default function App() {
     setSelectedPinId(null)
   }
 
+  const optimizeOrder = () => {
+    setTrip((current) => {
+      if (!current.location || current.pins.length < 3) return current
+      const optimized = optimizePinOrder({ start: current.location, pins: current.pins })
+      return { ...current, pins: optimized }
+    })
+    // Trigger route refetch by incrementing nonce
+    setRouteNonce((n) => n + 1)
+    showToast('Stops reordered for shortest route')
+    success()
+  }
+
   /* ---------- saved places ---------- */
   const addPlaceAt = useCallback(
     (point) => {
@@ -822,8 +917,9 @@ export default function App() {
       setSelectedPlaceId(newPlace.id)
       setFlyTo({ lat: point.lat, lng: point.lng, zoom: 14, nonce: Date.now() })
       showToast('Place saved — tap to edit or add to trip', 'success')
+      medium()
     },
-    [showToast]
+    [showToast, medium]
   )
 
   const updatePlace = (id, patch) => {
@@ -1277,6 +1373,7 @@ export default function App() {
                 onAddStop={startAddMode}
                 onAddStopAt={addStopAt}
                 onFit={() => setFitSignal(Date.now())}
+                onOptimizeOrder={optimizeOrder}
                 /* Saved places */
                 places={places}
                 selectedPlaceId={selectedPlaceId}
@@ -1298,7 +1395,13 @@ export default function App() {
                 onStart={startRecording}
                 onStop={tracker.stop}
                 onClear={clearTrack}
-                onExport={() => downloadGpx(trip)}
+                onExport={() => downloadGpx({
+                  ...trip,
+                  sunData: sun.data,
+                  event: trip.event,
+                  leaveBy: leaveMs,
+                  location: trip.location
+                })}
                 onImport={() => setImportOpen(true)}
               />
               <MediaCard tripId={trip.id} onToast={showToast} />

@@ -20,6 +20,7 @@ export default function WaypointsCard({
   onAddStop,
   onAddStopAt,
   onFit,
+  onOptimizeOrder,
   /* Saved places */
   places,
   selectedPlaceId,
@@ -251,6 +252,11 @@ export default function WaypointsCard({
                   )}
                 </div>
                 <div className="row row--gap">
+                  {pins.length >= 3 && (
+                    <button className="link-btn" onClick={onOptimizeOrder} title="Reorder stops for shortest route">
+                      <Icon name="shuffle" size={14} /> Optimize order
+                    </button>
+                  )}
                   <button className="link-btn" onClick={onFit}>
                     Fit map
                   </button>
