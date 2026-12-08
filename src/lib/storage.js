@@ -14,7 +14,8 @@ export const DEFAULT_PREFS = {
   speak: true,
   showMoon: true,
   showRealtime: false,
-  arriveBy: null
+  arriveBy: null,
+  mapOrientation: 'north' // 'north' | 'heading' | 'route'
 }
 
 export const MODES = {

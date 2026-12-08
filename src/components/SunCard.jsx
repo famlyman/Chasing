@@ -138,6 +138,30 @@ export default function SunCard({
             })}
           </div>
 
+          {/* Golden hour badges */}
+          {golden && golden.begin && golden.end && (
+            <div className="golden-badges" style={{ '--event-color': active.color }}>
+              <div className="golden-badge">
+                <Icon name={event === 'sunrise' ? 'sunrise' : 'sunset'} size={14} />
+                <span className="golden-badge__label">Golden hour</span>
+                <span className="golden-badge__time">
+                  {formatClock(golden.begin, tz)} – {formatClock(golden.end, tz)}
+                </span>
+              </div>
+              <div className="golden-badge">
+                <Icon name={event === 'sunrise' ? 'sparkle' : 'moon'} size={14} />
+                <span className="golden-badge__label">
+                  {event === 'sunrise' ? 'Morning' : 'Evening'} blue hour
+                </span>
+                <span className="golden-badge__time">
+                  {event === 'sunrise'
+                    ? `${formatClock(data.nautical_dawn, tz)} – ${formatClock(data.dawn, tz)}`
+                    : `${formatClock(data.dusk, tz)} – ${formatClock(data.nautical_dusk, tz)}`}
+                </span>
+              </div>
+            </div>
+          )}
+
           <SunTimeline data={data} />
 
           <div className="sun-detail-grid">

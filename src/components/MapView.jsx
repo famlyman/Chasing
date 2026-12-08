@@ -114,7 +114,9 @@ export default function MapView({
   selectedPlaceId,
   onPlaceSelect,
   onPlaceAdd,
-  addModeActive = false
+  addModeActive = false,
+  mapOrientation = 'north', // 'north' | 'heading' | 'route'
+  deviceHeading = null
 }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -747,6 +749,46 @@ export default function MapView({
       easeLinearity: 0.4
     })
   }, [follow, myPosition?.lat, myPosition?.lng])
+
+  /* ---------- compute map rotation for compass lock ---------- */
+  const rotation = (() => {
+    if (mapOrientation === 'north') return 0
+    if (mapOrientation === 'heading' && deviceHeading != null) return -deviceHeading // negative = rotate map opposite to heading
+    if (mapOrientation === 'route') {
+      if (navigation?.step?.bearingAfter != null) return -navigation.step.bearingAfter
+      if (myPosition && route?.legs?.length && route.coordinates?.length) {
+        // Find the next coordinate after current position
+        const nextCoord = route.coordinates.find((c, i) => {
+          const legIdx = route.cumulative.findIndex((cum, li) => i <= cum)
+          return legIdx >= 0 && route.cumulative[i] > 0
+        })
+        if (nextCoord) {
+          const bearingToNext = Math.atan2(
+            nextCoord.lng - myPosition.lng,
+            nextCoord.lat - myPosition.lat
+          ) * 180 / Math.PI
+          return -bearingToNext
+        }
+      }
+      if (myPosition && location) {
+        // Fallback: bearing to start location
+        const bearingToStart = Math.atan2(
+          location.lng - myPosition.lng,
+          location.lat - myPosition.lat
+        ) * 180 / Math.PI
+        return -bearingToStart
+      }
+    }
+    return 0
+  })()
+
+  // Apply rotation to map canvas
+  useEffect(() => {
+    const canvas = containerRef.current
+    if (!canvas) return
+    canvas.style.transform = `rotate(${rotation}deg)`
+    canvas.style.transformOrigin = 'center center'
+  }, [rotation])
 
   return (
     <div className={`map-shell${darkTiles ? ' map-dark' : ''}${addMode ? ' map-add' : ''}`}>

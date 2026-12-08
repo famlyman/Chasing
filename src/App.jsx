@@ -17,6 +17,7 @@ import { formatDistance, formatDuration, haversine, todayISO, localDateISO, bear
 import { readShareHash, clearShareHash } from './lib/share'
 import { downloadGpx } from './lib/gpx'
 import { fetchWeather, formatWeatherSummary } from './lib/weather'
+import { downloadIcs } from './lib/calendar'
 import { useTracker } from './lib/useTracker'
 import { useNavigation } from './lib/useNavigation'
 import { useHaptics } from './lib/useHaptics'
@@ -167,6 +168,7 @@ export default function App() {
   const [selectedPlaceId, setSelectedPlaceId] = useState(null)
   const [myPosition, setMyPosition] = useState(null)
   const [accuracy, setAccuracy] = useState(null)
+  const [deviceHeading, setDeviceHeading] = useState(null)
   const [fitSignal, setFitSignal] = useState(0)
   const [flyTo, setFlyTo] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -317,6 +319,37 @@ export default function App() {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 }
     )
   }, [showToast])
+
+  /* ---------- device heading (compass) ---------- */
+  useEffect(() => {
+    if (!('DeviceOrientationEvent' in window)) return
+    let handler = null
+    const onOrientation = (event) => {
+      // webkitCompassHeading for iOS, alpha for Android (0 = North)
+      const heading = event.webkitCompassHeading ?? (360 - (event.alpha || 0))
+      if (Number.isFinite(heading)) {
+        setDeviceHeading(heading)
+      }
+    }
+    const requestPermission = async () => {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        try {
+          const permission = await DeviceOrientationEvent.requestPermission()
+          if (permission === 'granted') {
+            window.addEventListener('deviceorientation', onOrientation)
+          }
+        } catch {
+          /* permission denied */
+        }
+      } else {
+        window.addEventListener('deviceorientation', onOrientation)
+      }
+    }
+    requestPermission()
+    return () => {
+      window.removeEventListener('deviceorientation', onOrientation)
+    }
+  }, [])
 
   /* ---------- trail recording ---------- */
   const tracker = useTracker({
@@ -1198,6 +1231,16 @@ export default function App() {
             <Icon name="share" size={16} />
             <span>Share</span>
           </button>
+          <button
+            className="btn btn--ghost btn--small"
+            onClick={() => downloadIcs(trip, sun.data, trip.event, leaveMs)}
+            aria-label="Export to calendar"
+            title="Export trip to calendar (.ics)"
+            disabled={!trip.location || !sun.data || !leaveMs}
+          >
+            <Icon name="calendar" size={16} />
+            <span className="hide-narrow">Calendar</span>
+          </button>
         </div>
       </header>
 
@@ -1230,6 +1273,8 @@ export default function App() {
             onPlaceSelect={selectPlace}
             onPlaceAdd={addPlaceAt}
             addModeActive={addMode}
+            mapOrientation={prefs.mapOrientation}
+            deviceHeading={deviceHeading}
           />
 
           {!trip.location && (
@@ -1318,6 +1363,15 @@ export default function App() {
               title={prefs.darkTiles ? 'Use light map' : 'Use dark map'}
             >
               <Icon name={prefs.darkTiles ? 'moon' : 'sun'} size={18} />
+            </button>
+            <button
+              className={`map-tool${prefs.mapOrientation !== 'north' ? ' is-active' : ''}`}
+              onClick={() => changePrefs({ mapOrientation: prefs.mapOrientation === 'north' ? 'heading' : prefs.mapOrientation === 'heading' ? 'route' : 'north' })}
+              aria-label={`Map orientation: ${prefs.mapOrientation}`}
+              aria-pressed={prefs.mapOrientation !== 'north'}
+              title={`Map orientation: ${prefs.mapOrientation === 'north' ? 'North up' : prefs.mapOrientation === 'heading' ? 'Heading up (compass)' : 'Route up'}. Click to cycle.`}
+            >
+              <Icon name={prefs.mapOrientation === 'north' ? 'compass' : prefs.mapOrientation === 'heading' ? 'navigation' : 'route'} size={18} />
             </button>
           </div>
 

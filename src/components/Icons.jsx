@@ -110,6 +110,13 @@ const PATHS = {
       <path d="M12 7v5l3.5 2" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3" y="4" width="18" height="18" rx="2" />
+      <path d="M16 2v4M8 2v4M3 10h18" />
+      <path d="M8 14h8" />
+    </>
+  ),
   walk: (
     <>
       <circle cx="13" cy="4" r="2" />
