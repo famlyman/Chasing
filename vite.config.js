@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Sunpath — sunrise & sunset trip planner',
-        short_name: 'Sunpath',
+        name: 'Chasing the Sun — sunrise & sunset trip planner',
+        short_name: 'Chasing the Sun',
         description:
           'Plan a trip around sunrise or sunset. Pin stops, follow a trail, and see exactly where the sun will appear.',
         theme_color: '#0b0f1a',

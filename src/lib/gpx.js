@@ -36,7 +36,7 @@ function buildExtensions({ sunData, event, leaveBy, location }) {
   return parts.join('\n')
 }
 
-export function buildGpx({ name = 'Sunpath trip', track = [], pins = [], sunData = null, event = 'sunrise', leaveBy = null, location = null }) {
+export function buildGpx({ name = 'Chasing the Sun trip', track = [], pins = [], sunData = null, event = 'sunrise', leaveBy = null, location = null }) {
   const waypoints = pins
     .map(
       (pin, i) => `  <wpt lat="${pin.lat.toFixed(6)}" lon="${pin.lng.toFixed(6)}">
@@ -57,7 +57,7 @@ export function buildGpx({ name = 'Sunpath trip', track = [], pins = [], sunData
   const extensions = buildExtensions({ sunData, event, leaveBy, location })
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Sunpath" xmlns="http://www.topografix.com/GPX/1/1" xmlns:sunpath="https://sunpath.app/gpx/1/0">
+<gpx version="1.1" creator="Chasing the Sun" xmlns="http://www.topografix.com/GPX/1/1" xmlns:sunpath="https://sunpath.app/gpx/1/0">
   <metadata>
     <name>${escapeXml(name)}</name>
     <time>${new Date().toISOString()}</time>
@@ -71,7 +71,7 @@ ${points ? `  <trk>\n    <name>${escapeXml(name)}</name>\n    <trkseg>\n${points
 
 export function downloadGpx(trip) {
   const gpx = buildGpx({
-    name: trip.name || 'Sunpath trip',
+    name: trip.name || 'Chasing the Sun trip',
     track: trip.track || [],
     pins: trip.pins || [],
     sunData: trip.sunData || null,
@@ -83,7 +83,7 @@ export function downloadGpx(trip) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${(trip.name || 'sunpath-trip').replace(/[^\w\-]+/g, '-').toLowerCase()}.gpx`
+  a.download = `${(trip.name || 'chasing-the-sun-trip').replace(/[^\w\-]+/g, '-').toLowerCase()}.gpx`
   document.body.appendChild(a)
   a.click()
   a.remove()

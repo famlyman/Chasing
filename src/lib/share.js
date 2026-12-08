@@ -46,7 +46,7 @@ export async function encodeTrip(
 ) {
   const payload = {
     v: 1,
-    name: trip.name || 'Sunpath trip',
+    name: trip.name || 'Chasing the Sun trip',
     date: trip.date,
     event: trip.event,
     location: trip.location,

@@ -82,8 +82,8 @@ export default function ShareDialog({ open, onClose, trip, prefs, onToast }) {
     if (!url) return
     try {
       await navigator.share({
-        title: trip.name || 'Sunpath trip',
-        text: 'A sunrise/sunset plan made with Sunpath',
+        title: trip.name || 'Chasing the Sun trip',
+        text: 'A sunrise/sunset plan made with Chasing the Sun',
         url
       })
     } catch (err) {

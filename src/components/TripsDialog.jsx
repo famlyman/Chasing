@@ -151,7 +151,7 @@ export default function TripsDialog({
         </summary>
         <div className="about-body">
           <p>
-            Sunpath has no accounts and no server. Your start point, stops and recorded trail are
+            Chasing the Sun has no accounts and no server. Your start point, stops and recorded trail are
             stored only in this browser.
           </p>
           <ul>
@@ -218,7 +218,7 @@ export default function TripsDialog({
                 Erase all local data
               </button>
             )}
-            <span className="muted small">Sunpath v1.0</span>
+            <span className="muted small">Chasing the Sun v1.0</span>
           </div>
         </div>
       </details>

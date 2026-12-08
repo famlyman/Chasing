@@ -32,7 +32,7 @@ function escapeText(text) {
 export function buildIcs(trip, sunData, event, leaveMs, options = {}) {
   const now = new Date()
   const dtStamp = formatDateTime(now)
-  const uid = `${trip.id || 'trip'}@sunpath.app`
+  const uid = `${trip.id || 'trip'}@chasingthesun.app`
 
   const eventInfo = sunData ? getEventData(sunData, event) : null
   const eventTime = eventInfo?.time ? new Date(eventInfo.time) : null
@@ -41,10 +41,10 @@ export function buildIcs(trip, sunData, event, leaveMs, options = {}) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Sunpath//Sunpath Trip//EN',
+    'PRODID:-//Chasing the Sun//Chasing the Sun Trip//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeText(trip.name || 'Sunpath trip')}`,
+    `X-WR-CALNAME:${escapeText(trip.name || 'Chasing the Sun trip')}`,
     'BEGIN:VTIMEZONE',
     'TZID:UTC',
     'X-LIC-LOCATION:UTC',
@@ -169,7 +169,7 @@ function buildDescription(trip, eventInfo, leaveTime, options) {
   }
 
   parts.push('')
-  parts.push('Created with Sunpath (sunpath.app)')
+  parts.push('Created with Chasing the Sun (chasingthesun.app)')
 
   return parts.join('\n')
 }
@@ -183,7 +183,7 @@ export function downloadIcs(trip, sunData, event, leaveMs, options = {}) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${(trip.name || 'sunpath-trip').replace(/[^a-z0-9]/gi, '-')}.ics`
+  a.download = `${(trip.name || 'chasing-the-sun-trip').replace(/[^a-z0-9]/gi, '-')}.ics`
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)

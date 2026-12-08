@@ -1191,7 +1191,7 @@ export default function App() {
             <Icon name="sunrise" size={22} />
           </span>
           <div className="brand__text">
-            <strong>Sunpath</strong>
+            <strong>Chasing the Sun</strong>
             <span>Sunrise &amp; sunset trip planner</span>
           </div>
         </div>

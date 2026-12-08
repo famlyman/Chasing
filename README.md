@@ -1,4 +1,4 @@
-# Sunpath
+# Chasing the Sun
 
 A mobile-first sunrise and sunset trip planner. Pick a date and a place, see exactly where the sun will rise or set, pin the stops along the way, and get a leave-by time that accounts for walking, hiking, riding or driving.
 
