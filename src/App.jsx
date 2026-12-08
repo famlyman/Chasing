@@ -643,7 +643,7 @@ export default function App() {
   const routeKey = trip.location
     ? `${trip.location.lat.toFixed(5)},${trip.location.lng.toFixed(5)}|${trip.pins
         .map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
-        .join('|')}|${prefs.mode}|${leaveMs || ''}`
+        .join('|')}|${prefs.mode}`
     : ''
 
   useEffect(() => {
