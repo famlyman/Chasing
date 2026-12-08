@@ -16,6 +16,7 @@ import { getMoonEvents, getSunTimes, getEvent, otherEvent } from './lib/sun'
 import { formatDistance, formatDuration, haversine, todayISO, localDateISO, bearing, angleDiff } from './lib/geo'
 import { readShareHash, clearShareHash } from './lib/share'
 import { downloadGpx } from './lib/gpx'
+import { fetchWeather, formatWeatherSummary } from './lib/weather'
 import { useTracker } from './lib/useTracker'
 import { useNavigation } from './lib/useNavigation'
 import { useHaptics } from './lib/useHaptics'
@@ -156,6 +157,7 @@ export default function App() {
   const [places, setPlaces] = useState(() => loadPlaces())
   const [sun, setSun] = useState({ data: null, loading: false, error: '', cached: false })
   const [sunNonce, setSunNonce] = useState(0)
+  const [weather, setWeather] = useState({ data: null, loading: false, error: '' })
   const [locating, setLocating] = useState(false)
   const [geoError, setGeoError] = useState('')
   const [tab, setTab] = useState('sun')
@@ -639,6 +641,38 @@ export default function App() {
     return () => controller.abort()
   }, [trip.location?.lat, trip.location?.lng, trip.date, sunNonce])
 
+  /* ---------- weather ---------- */
+  useEffect(() => {
+    if (!trip.location || !sun.data) {
+      setWeather({ data: null, loading: false, error: '' })
+      return undefined
+    }
+    const info = getEvent(sun.data, trip.event)
+    if (!info.time) {
+      setWeather({ data: null, loading: false, error: '' })
+      return undefined
+    }
+    const eventDate = new Date(info.time)
+    const dateStr = eventDate.toISOString().split('T')[0]
+    const hour = eventDate.getHours()
+    const tz = sun.data.tzid || 'auto'
+
+    setWeather({ data: null, loading: true, error: '' })
+    fetchWeather({
+      lat: trip.location.lat,
+      lng: trip.location.lng,
+      date: dateStr,
+      hour,
+      timezone: tz
+    })
+      .then((data) => {
+        setWeather({ data, loading: false, error: '' })
+      })
+      .catch((err) => {
+        setWeather({ data: null, loading: false, error: err?.message || 'Could not load weather.' })
+      })
+  }, [trip.location?.lat, trip.location?.lng, trip.date, sun.data, trip.event])
+
   /* ---------- directions ---------- */
   const routeKey = trip.location
     ? `${trip.location.lat.toFixed(5)},${trip.location.lng.toFixed(5)}|${trip.pins
@@ -787,7 +821,37 @@ export default function App() {
     showToast('Tap the map to place a stop', 'info')
   }, [showToast])
 
-  const importWaypoints = ({ pins = [], track = [] }) => {
+  const importWaypoints = ({ pins = [], track = [], trip = null, fileName }) => {
+    // Handle full trip import from GPX metadata
+    if (trip) {
+      const importedPins = (trip.pins || [])
+        .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+        .map((p) => ({ ...createPin(p.lat, p.lng), name: p.name || '' }))
+      const importedTrack = (trip.track || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+
+      const newTrip = {
+        ...createTrip(),
+        name: trip.metadata?.name || fileName || 'Imported trip',
+        date: trip.metadata?.time ? new Date(trip.metadata.time).toISOString().split('T')[0] : todayISO(),
+        location: importedPins[0]
+          ? { lat: importedPins[0].lat, lng: importedPins[0].lng, label: importedPins[0].name || 'Start point' }
+          : importedTrack[0]
+            ? { lat: importedTrack[0].lat, lng: importedTrack[0].lng, label: 'Start point' }
+            : null,
+        pins: importedPins,
+        track: importedTrack,
+        settings: { mode: 'drive' }
+      }
+      setTrip(newTrip)
+      setSelectedPinId(importedPins[importedPins.length - 1]?.id || null)
+      setAddMode(false)
+      if (newTrip.location) {
+        setFlyTo({ ...newTrip.location, zoom: 13, nonce: Date.now() })
+      }
+      return
+    }
+
+    // Legacy waypoint import
     const importedPins = pins
       .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
       .map((p) => ({ ...createPin(p.lat, p.lng), name: p.name || '' }))
@@ -1350,6 +1414,7 @@ export default function App() {
                 onToggleDirections={toggleDirections}
                 onToggleSpeak={toggleSpeak}
                 onRetryRoute={() => setRouteNonce((n) => n + 1)}
+                weather={weather}
               />
             </div>
 

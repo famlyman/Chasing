@@ -19,6 +19,7 @@ import Icon from './Icons'
 import CompassRose from './CompassRose'
 import NavigationCard, { maneuverIconName } from './NavigationCard'
 import ElevationSparkline from './ElevationSparkline'
+import { formatWeatherSummary, getWeatherIcon } from '../lib/weather'
 
 function useNow(interval = 30000) {
   const [now, setNow] = useState(() => Date.now())
@@ -51,7 +52,8 @@ export default function PlanCard({
   onReroute,
   onToggleDirections,
   onToggleSpeak,
-  onRetryRoute
+  onRetryRoute,
+  weather
 }) {
   const now = useNow()
   const data = sun.data
@@ -435,6 +437,51 @@ export default function PlanCard({
             )}
           </div>
 
+          {/* Weather at event time */}
+          {weather?.data && (
+            <div className="weather-card">
+              <div className="weather-card__header">
+                <span className="weather-card__title">Weather at {event}</span>
+                {weather.loading && <span className="weather-card__loading">Loading…</span>}
+              </div>
+              {weather.error ? (
+                <div className="weather-card__error">{weather.error}</div>
+              ) : (
+                <div className="weather-card__details">
+                  <div className="weather-card__main">
+                    <Icon name={getWeatherIcon(weather.data.weatherCode)} size={32} className="weather-card__icon" />
+                    <div className="weather-card__temp">
+                      {formatWeatherSummary(weather.data, prefs.units)?.temp || '—'}
+                    </div>
+                    <div className="weather-card__condition">
+                      {formatWeatherSummary(weather.data, prefs.units)?.condition || '—'}
+                    </div>
+                  </div>
+                  <div className="weather-card__stats">
+                    <div className="weather-card__stat">
+                      <Icon name="droplet" size={14} />
+                      <span>{formatWeatherSummary(weather.data, prefs.units)?.precip || '—'} rain</span>
+                    </div>
+                    <div className="weather-card__stat">
+                      <Icon name="wind" size={14} />
+                      <span>{formatWeatherSummary(weather.data, prefs.units)?.wind || '—'}</span>
+                    </div>
+                    <div className="weather-card__stat">
+                      <Icon name="cloud" size={14} />
+                      <span>{weather.data.cloudCover != null ? `${weather.data.cloudCover}%` : '—'} clouds</span>
+                    </div>
+                    {weather.data.visibility != null && (
+                      <div className="weather-card__stat">
+                        <Icon name="eye" size={14} />
+                        <span>{(weather.data.visibility / 1000).toFixed(1)} km vis</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {pin && (
             <div className="route-block">
               <div className="route-block__head">
@@ -506,18 +553,18 @@ export default function PlanCard({
                 off to keep everything on this device.
               </p>
 
-              {/* Time-aware routing: departure time */}
+              {/* Time-aware routing: arrival time */}
           {prefs.routing !== false && (
             <div className="time-aware-row">
               <label className="time-aware-label">
-                <Icon name="clock" size={14} /> Depart at
+                <Icon name="clock" size={14} /> Arrive by
               </label>
               <input
                 type="datetime-local"
                 className="time-aware-input"
                 value={prefs.arriveBy ? prefs.arriveBy.slice(0, 16) : ''}
                 onChange={(e) => onPrefsChange({ arriveBy: e.target.value || null })}
-                title="Set departure time for time-aware routing (uses real-time traffic if available)"
+                title="Set arrival time for time-aware routing (uses real-time traffic if available)"
               />
             </div>
           )}

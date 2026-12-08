@@ -33,6 +33,15 @@ function parseGpx(text) {
   }
   const textOf = (el, tag) => el.getElementsByTagNameNS('*', tag)[0]?.textContent?.trim() || ''
 
+  // Extract GPX metadata
+  const metadata = {
+    name: textOf(root, 'name'),
+    desc: textOf(root, 'desc'),
+    author: textOf(root, 'author'),
+    time: textOf(root, 'time'),
+    keywords: textOf(root, 'keywords')
+  }
+
   const pointsFrom = (tag, withTime = false) =>
     byTag(tag).map((el) => ({
       lat: attr(el, 'lat'),
@@ -41,9 +50,19 @@ function parseGpx(text) {
       ...(withTime ? { t: Date.parse(textOf(el, 'time')) } : {})
     }))
 
+  // Extract waypoints from rte (route) as well
+  const routePoints = byTag('rte').flatMap(rte =>
+    Array.from(rte.getElementsByTagNameNS('*', 'rtept')).map(el => ({
+      lat: attr(el, 'lat'),
+      lng: attr(el, 'lon') ?? attr(el, 'lng'),
+      name: textOf(el, 'name')
+    }))
+  )
+
   return {
-    pins: cleanPoints(pointsFrom('wpt')),
-    track: cleanPoints(pointsFrom('trkpt', true).concat(pointsFrom('rtept', true)))
+    pins: cleanPoints(pointsFrom('wpt').concat(routePoints)),
+    track: cleanPoints(pointsFrom('trkpt', true).concat(pointsFrom('rtept', true))),
+    metadata
   }
 }
 
@@ -308,6 +327,7 @@ export async function readWaypoints(file) {
   }
 
   const result = parseJsonPlaces(value)
+  return { ...result, metadata: {} }
   if (!result.pins.length && !result.track.length) {
     throw new Error(
       'That JSON contained no place coordinates. For Google Maps, use "Maps (your places)" → "Saved Places.json" rather than the Saved CSV export.'
